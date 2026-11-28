@@ -152,7 +152,7 @@
   td .name { font-weight: 600; }
   td .meta, .card .meta { font-size: 12px; color: var(--text-3); }
   .pos-t { color: var(--good-fg); } .neg-t { color: var(--neg); }
-  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+  .badge { display: inline-block; font-size: 12px; padding: 3px 9px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
   .badge.stock { background: var(--muted-bg); color: var(--muted-fg); }
   .badge.listed { background: var(--info-bg); color: var(--info-fg); }
   .badge.partial { background: var(--warn-bg); color: var(--warn-fg); }
@@ -256,6 +256,28 @@
   .pick-list .item-row:last-child { border-bottom: 0; }
   .pick-list .item-row .t { flex: 1; min-width: 0; } .pick-list .item-row .t b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pick-list .item-row .t small { color: var(--text-3); font-size: 12px; }
 
+  /* v3.5: larger type, chips, roomier cards, sectioned form */
+  .panel h2 { font-size: 17px; }
+  .tile .lbl, .tile .sub, .hint { font-size: 13px; }
+  label { font-size: 13px; font-weight: 600; }
+  .field input, .field select, .field textarea { padding: 10px 12px; font-size: 16px; }
+  .filters input, .filters select { padding: 10px 12px; font-size: 16px; background: var(--bg); }
+  .btn { padding: 9px 14px; font-weight: 600; }
+  .btn.on { background: var(--good-bg); color: var(--good-fg); border-color: transparent; }
+  .fchips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 8px; padding-bottom: 2px; }
+  .fchips::-webkit-scrollbar { display: none; } .fchips:empty { display: none; }
+  .fchip { flex: none; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 14px; cursor: pointer; }
+  .fchip small { color: var(--text-3); font-weight: 500; margin-left: 2px; }
+  .fchip.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; } .fchip.on small { color: inherit; opacity: .75; }
+  .thumb.ph { display: flex; align-items: center; justify-content: center; color: var(--text-3); font-weight: 700; font-size: 18px; }
+  details.sec { border: 1px solid var(--border); border-radius: 10px; margin-top: 10px; background: var(--bg); }
+  details.sec > summary { list-style: none; cursor: pointer; padding: 14px; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+  details.sec > summary::-webkit-details-marker { display: none; }
+  details.sec > summary small { flex: 1; min-width: 0; text-align: right; font-weight: 400; color: var(--text-3); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  details.sec > summary::after { content: "+"; color: var(--text-3); font-weight: 400; font-size: 20px; line-height: 1; width: 14px; text-align: center; }
+  details.sec[open] > summary::after { content: "\2212"; }
+  details.sec[open] > summary { border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+  details.sec > .grid, details.sec > .field { padding: 0 14px 14px; }
   @media (max-width: 720px) {
     .wrap { padding: 12px 12px calc(84px + env(safe-area-inset-bottom)); }
     .topbar .in { padding: 0 14px; height: 54px; } .brand .nm { font-size: 20px; } .brand .sub { display: none; } .tabs { display: none; }
@@ -281,7 +303,24 @@
     .dialog { padding: 14px 14px calc(24px + env(safe-area-inset-bottom)); border-radius: 0; border: 0; max-width: none; min-height: 100%; box-shadow: none; }
     .dialog h3 { position: sticky; top: -14px; margin: -14px -14px 12px; padding: 12px 14px; background: var(--surface); border-bottom: 1px solid var(--border); z-index: 1; }
     .adj-add { grid-template-columns: 1fr 1fr; }
-    .btn.sm { padding: 6px 10px; }
+    .btn.sm { padding: 8px 12px; font-size: 14px; }
+    body { font-size: 16px; }
+    .topbar .btn.more { display: none; }
+    .bottom-nav button { font-size: 12px; } .bottom-nav button.on { color: var(--accent-text); }
+    .filters input[type=search] { flex-basis: 100%; }
+    .filters select { flex: 1; min-width: 0; }
+    .card { padding: 14px; border-radius: 12px; margin-bottom: 10px; }
+    .card .thumb { width: 60px; height: 60px; border-radius: 8px; }
+    .card .name { font-size: 16px; line-height: 1.3; } .card .meta { font-size: 13px; }
+    .card .meta .badge.store { display: none; }
+    .card .top { align-items: flex-start; gap: 10px; } .card .row-l { align-items: flex-start; }
+    .card .top > .row-l { flex: 1; min-width: 0; } .card .top > .row-l > div { min-width: 0; } .card .name { overflow-wrap: anywhere; } .card .top > .badge { flex: none; }
+    .card .nums div { font-size: 16px; font-weight: 600; } .card .nums small { font-size: 12px; font-weight: 400; }
+    .card .foot { margin-top: 12px; } .card .foot .actions { width: 100%; gap: 8px; } .card .foot .actions .btn { flex: 1; padding: 11px 6px; }
+    .dlg-actions { position: sticky; bottom: 0; background: var(--surface); margin: 16px -14px 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); z-index: 2; }
+    .dlg-actions .btn { padding: 12px 18px; font-size: 16px; }
+    .dialog .grid { align-items: end; }
+    .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
   }
   @media (min-width: 721px) { .mobile-only { display: none !important; } }
 </style>
@@ -339,19 +378,24 @@
   <section class="tabpane" data-tab="items">
   <div class="panel">
     <div class="filters">
-      <input type="search" id="q" placeholder="Search name, barcode, category, platform…">
-      <select id="fStatus">
+      <input type="search" id="q" placeholder="Search name, model, size, barcode…">
+      <select id="fSort" aria-label="Sort"><option value="purchaseDate:desc">Newest first</option><option value="name:asc">Name A–Z</option><option value="potential:desc">Most profit left</option><option value="invested:desc">Most cash tied up</option><option value="realized:desc">Most profit made</option></select>
+      <select id="fStatus" hidden>
         <option value="">All statuses</option>
+        <option value="instore">On the store</option>
+        <option value="nostore">Not on the store</option>
         <option value="stock">In stock</option>
         <option value="listed">Listed</option>
         <option value="partial">Partially sold</option>
         <option value="sold">Sold</option>
         <option value="unsold">Unsold (any)</option>
       </select>
-      <select id="fCategory"><option value="">All categories</option></select>
+      <select id="fCategory" hidden><option value="">All categories</option></select>
       <select id="fPlatform"><option value="">All platforms</option></select>
       <button class="btn ghost" id="clearFilters">Clear</button>
     </div>
+    <div class="fchips" id="statusChips"></div>
+    <div class="fchips" id="catChips"></div>
     <div class="table-wrap">
       <table id="tbl">
         <thead><tr>
@@ -409,52 +453,60 @@
     <h3><span id="itemTitle">Add item</span> <button type="button" class="x" data-close aria-label="Close">✕</button></h3>
     <input type="hidden" name="id">
     <div class="grid">
+      <div class="field full"><label>Item name *</label><input name="name" required placeholder="e.g. Andersen 400 Series casement 24 x 48"></div>
       <div class="field full"><label>Barcode (UPC / EAN)</label>
         <div class="inline"><input name="barcode" inputmode="numeric" placeholder="Scan or type"><button type="button" class="btn" id="formScanBtn">📷 Scan</button><button type="button" class="btn" id="lookupBtn" title="Look up product name">Look up</button></div>
         <div class="hint" id="lookupStatus"></div>
       </div>
-      <div class="field full"><label>Item name *</label><input name="name" required placeholder="e.g. Nike Dunk Low, size 10"></div>
-      <div class="field"><label>Category</label><input name="category" list="catList" placeholder="Shoes, Electronics…"></div>
-      <div class="field"><label>Bought from</label><input name="source" list="srcList" placeholder="Goodwill, FB Marketplace…"></div>
-      <div class="field"><label>Selling on</label><input name="platform" list="platList" placeholder="eBay, Poshmark…"></div>
-      <div class="field"><label>Purchase date</label><input name="purchaseDate" type="date"></div>
+      <div class="field"><label>Category</label><input name="category" list="catList" placeholder="Windows, Tools…"></div>
       <div class="field"><label>Quantity</label><input name="qty" type="number" min="1" step="1" value="1" inputmode="numeric"></div>
-      <div class="field"><label>Buy price / unit</label><input name="buyPrice" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></div>
-      <div class="field"><label>Extra cost / unit (tax, shipping in)</label><input name="inboundCost" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></div>
-      <div class="field"><label>Paid with</label><select name="paidWith"><option value="">— not tracked —</option></select></div>
-      <div class="field"><label>Expected sale price / unit</label><input name="expectedPrice" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></div>
-      <div class="field"><label>Platform fee %</label><input name="feePct" type="number" min="0" max="100" step="0.1" inputmode="decimal"></div>
-      <div class="field"><label>Outbound shipping / unit (you pay)</label><input name="shipOut" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></div>
-      <div class="field check"><input type="checkbox" name="listed" id="listedChk"><label for="listedChk">Currently listed for sale</label></div>
+      <div class="field"><label>Buy price / unit</label><input name="buyPrice" type="number" min="0" step="any" placeholder="0.00" inputmode="decimal"></div>
+      <div class="field"><label>Sell price / unit</label><input name="expectedPrice" type="number" min="0" step="any" placeholder="0.00" inputmode="decimal"></div>
     </div>
-    <fieldset style="margin-top:12px">
-      <legend>Sale (fill in when sold)</legend>
+    <details class="sec" id="secStore"><summary><span>Storefront</span><small id="secStoreHint"></small></summary>
       <div class="grid">
-        <div class="field"><label>Units sold</label><input name="qtySold" type="number" min="0" step="1" value="0" inputmode="numeric"></div>
-        <div class="field"><label>Sold price / unit</label><input name="soldPrice" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></div>
-        <div class="field"><label>Sold date</label><input name="soldDate" type="date"></div>
-        <div class="field"><label>Payout deposited to</label><select name="payoutTo"><option value="">— not tracked —</option></select></div>
-      </div>
-    </fieldset>
-    <fieldset style="margin-top:12px">
-      <legend>Storefront</legend>
-      <div class="grid">
-        <div class="field check" style="padding-top:4px"><input type="checkbox" name="inStore" id="inStoreChk"><label for="inStoreChk">Show in my store</label></div>
-        <div class="field"><label>Store price / unit</label><input name="storePrice" type="number" min="0" step="0.01" placeholder="same as expected" inputmode="decimal"></div>
+        <div class="field check full" style="padding-top:4px"><input type="checkbox" name="inStore" id="inStoreChk"><label for="inStoreChk">Show in my store</label></div>
+        <div class="field"><label>Store price / unit</label><input name="storePrice" type="number" min="0" step="any" placeholder="same as expected" inputmode="decimal"></div>
+        <div class="field"><label>Retail price</label><input name="retail" type="number" min="0" step="any" placeholder="e.g. 799" inputmode="decimal"></div>
         <div class="field"><label>Condition</label><select name="condition"><option value="">—</option><option>New</option><option>Like new</option><option>Very good</option><option>Good</option><option>Fair</option><option>For parts</option></select></div>
-        <div class="field"><label>Listing link (eBay etc, optional)</label><input name="listingUrl" type="url" placeholder="https://"></div>
-        <div class="field"><label>Brand</label><input name="brand" list="brandList" placeholder="Nike, Sony…"></div>
+        <div class="field"><label>Brand</label><input name="brand" list="brandList" placeholder="Andersen, Milwaukee…"></div>
         <div class="field"><label>Model #</label><input name="model" placeholder="TW28310, 2697-26…"></div>
-        <div class="field"><label>Retail price (store shows the savings)</label><input name="retail" type="number" min="0" step="0.01" placeholder="e.g. 799" inputmode="decimal"></div>
-        <div class="field"><label>Size</label><input name="size" placeholder="10, M, 32x30…"></div>
-        <div class="field full"><label>Public description (shown in store)</label><textarea name="storeDesc" placeholder="Worn twice, comes with box. Smoke-free home."></textarea></div>
+        <div class="field"><label>Size</label><input name="size" placeholder="24 x 48 in, 12 mil…"></div>
+        <div class="field full"><label>Public description (shown in store)</label><textarea name="storeDesc" placeholder="Brand new, never installed. White exterior, pine interior."></textarea></div>
         <div class="field full"><label>Photos <span style="color:var(--text-3)">(first one is the cover)</span></label>
           <div class="photo-row" id="photoRow"></div>
           <div class="photo-row" style="margin-top:6px"><input type="file" id="photoInput" accept="image/*" multiple hidden><button type="button" class="btn sm" id="photoPick">📷 Add photos</button><span class="hint" id="photoHint" style="margin:0"></span></div>
         </div>
+        <div class="field full"><label>Listing link (optional)</label><input name="listingUrl" type="url" placeholder="https://"></div>
       </div>
-    </fieldset>
-    <div class="field full" style="margin-top:12px"><label>Notes (private)</label><textarea name="notes" placeholder="Condition details, SKU, storage bin, buyer…"></textarea></div>
+    </details>
+    <details class="sec" id="secSale"><summary><span>Sale</span><small id="secSaleHint"></small></summary>
+      <div class="grid">
+        <div class="field"><label>Units sold</label><input name="qtySold" type="number" min="0" step="1" value="0" inputmode="numeric"></div>
+        <div class="field"><label>Sold price / unit</label><input name="soldPrice" type="number" min="0" step="any" placeholder="0.00" inputmode="decimal"></div>
+        <div class="field"><label>Sold date</label><input name="soldDate" type="date"></div>
+        <div class="field"><label>Payout deposited to</label><select name="payoutTo"><option value="">— not tracked —</option></select></div>
+      </div>
+    </details>
+    <details class="sec" id="secCost"><summary><span>Purchase details</span><small id="secCostHint"></small></summary>
+      <div class="grid">
+        <div class="field"><label>Bought from</label><input name="source" list="srcList" placeholder="Home Depot, Lowe's…"></div>
+        <div class="field"><label>Purchase date</label><input name="purchaseDate" type="date"></div>
+        <div class="field"><label>Tax + extras / unit</label><input name="inboundCost" type="number" min="0" step="any" placeholder="0.00" inputmode="decimal"></div>
+        <div class="field"><label>Paid with</label><select name="paidWith"><option value="">— not tracked —</option></select></div>
+      </div>
+    </details>
+    <details class="sec" id="secSell"><summary><span>Selling fees</span><small id="secSellHint"></small></summary>
+      <div class="grid">
+        <div class="field"><label>Selling on</label><input name="platform" list="platList" placeholder="Facebook, eBay…"></div>
+        <div class="field"><label>Platform fee %</label><input name="feePct" type="number" min="0" max="100" step="any" inputmode="decimal"></div>
+        <div class="field"><label>Shipping out / unit</label><input name="shipOut" type="number" min="0" step="any" placeholder="0.00" inputmode="decimal"></div>
+        <div class="field check"><input type="checkbox" name="listed" id="listedChk"><label for="listedChk">Currently listed for sale</label></div>
+      </div>
+    </details>
+    <details class="sec" id="secNotes"><summary><span>Private notes</span><small id="secNotesHint"></small></summary>
+      <div class="field full"><textarea name="notes" placeholder="Condition details, SKU, storage bin, buyer…"></textarea></div>
+    </details>
     <div class="preview" id="preview"></div>
     <div class="dlg-actions">
       <button type="button" class="btn danger" id="deleteBtn" style="display:none">Delete</button>
@@ -474,10 +526,10 @@
     <div class="grid">
       <div class="field full"><div id="saleItemName" style="font-weight:600"></div><div class="hint" id="saleItemMeta"></div></div>
       <div class="field"><label>Units sold now</label><input name="qty" type="number" min="1" step="1" value="1" inputmode="numeric"></div>
-      <div class="field"><label>Sold price / unit</label><input name="price" type="number" min="0" step="0.01" required inputmode="decimal"></div>
+      <div class="field"><label>Sold price / unit</label><input name="price" type="number" min="0" step="any" required inputmode="decimal"></div>
       <div class="field"><label>Sold date</label><input name="date" type="date"></div>
       <div class="field"><label>Platform fee %</label><input name="feePct" type="number" min="0" max="100" step="0.1" inputmode="decimal"></div>
-      <div class="field"><label>Outbound shipping / unit</label><input name="shipOut" type="number" min="0" step="0.01" inputmode="decimal"></div>
+      <div class="field"><label>Outbound shipping / unit</label><input name="shipOut" type="number" min="0" step="any" inputmode="decimal"></div>
       <div class="field"><label>Payout deposited to</label><select name="payoutTo"><option value="">— not tracked —</option></select></div>
     </div>
     <div class="preview" id="salePreview"></div>
@@ -496,13 +548,13 @@
     <div class="grid">
       <div class="field"><label>Name *</label><input name="name" required placeholder="Chase Visa, Cash, PayPal…"></div>
       <div class="field"><label>Type</label><select name="kind"><option value="credit">Credit card</option><option value="debit">Debit card / bank</option><option value="cash">Cash</option><option value="payout">Payout account (PayPal, eBay…)</option></select></div>
-      <div class="field"><label id="startLbl">Starting balance</label><input name="start" type="number" step="0.01" placeholder="0.00" inputmode="decimal"></div>
+      <div class="field"><label id="startLbl">Starting balance</label><input name="start" type="number" step="any" placeholder="0.00" inputmode="decimal"></div>
       <div class="field"><label>As of date</label><input name="startDate" type="date"></div>
     </div>
     <div class="hint">Purchases marked "Paid with" this card are deducted automatically. Sale payouts marked "deposited to" it are added. Use adjustments for payments, top-ups, or anything else.</div>
     <div class="adj-list" id="adjList"></div>
     <div class="adj-add">
-      <div class="field"><label>Adjustment</label><input id="adjAmt" type="number" step="0.01" placeholder="+ add / − spend" inputmode="decimal"></div>
+      <div class="field"><label>Adjustment</label><input id="adjAmt" type="number" step="any" placeholder="+ add / − spend" inputmode="decimal"></div>
       <div class="field"><label>Note</label><input id="adjNote" placeholder="Paid statement, added cash…"></div>
       <div class="field"><label>Date</label><input id="adjDate" type="date"></div>
       <button type="button" class="btn" id="adjAddBtn">Add</button>
@@ -589,7 +641,7 @@
       <div class="field"><label>Paid with (all items)</label><select id="importPaidWith"><option value="">— not tracked —</option></select></div>
       <div class="field"><label>Bought from (all items)</label><input id="importSource" list="srcList" placeholder="Wholesale Co, Goodwill…"></div>
       <div class="field"><label>Category (if not in the file)</label><input id="importCategory" list="catList"></div>
-      <div class="field"><label>Sales tax % to add as extra cost</label><input id="importTax" type="number" min="0" max="30" step="0.01" inputmode="decimal" placeholder="e.g. 6 for PA"></div>
+      <div class="field"><label>Sales tax % to add as extra cost</label><input id="importTax" type="number" min="0" max="30" step="any" inputmode="decimal" placeholder="e.g. 6 for PA"></div>
       <div class="field check" style="padding-top:22px"><input type="checkbox" id="importCombine" checked><label for="importCombine">Combine the same SKU across receipts</label></div>
     </div>
     <div class="store-actions"><button type="button" class="btn" id="importParseBtn">Preview</button><span class="hint" id="importStatus" style="margin:0;align-self:center"></span></div>
@@ -778,7 +830,7 @@
     const noPrice = state.items.filter(it => calc(it).qtyLeft > 0 && !it.expectedPrice).length;
     if (noPrice) rows.push(['🏷️', '', `${noPrice} item${noPrice === 1 ? '' : 's'} with no expected price`, 'Profit can\'t be estimated for them', () => { setTab('items'); $('#q').value = ''; $('#fStatus').value = 'unsold'; renderTable(); }]);
     const notInStore = state.items.filter(it => calc(it).qtyLeft > 0 && !it.inStore).length;
-    if (notInStore) rows.push(['🛍️', '', `${notInStore} in-stock item${notInStore === 1 ? '' : 's'} not listed on the store`, 'Open an item and tick "Show in my store"', () => { setTab('items'); $('#fStatus').value = 'unsold'; renderTable(); }]);
+    if (notInStore) rows.push(['🛍️', '', `${notInStore} in-stock item${notInStore === 1 ? '' : 's'} not listed on the store`, 'Tap "Add to store" on each one', () => { setTab('items'); $('#fStatus').value = 'nostore'; renderTable(); }]);
     $('#attn').innerHTML = rows.map((r, i) => `<div class="row" data-attn="${i}"><div class="ic ${r[1]}">${r[0]}</div><div class="t"><b>${esc(r[2])}</b><small>${esc(r[3])}</small></div><span class="go">›</span></div>`).join('');
     $$('#attn [data-attn]').forEach(el => el.onclick = () => rows[+el.dataset.attn][4]());
     const sales = state.items.filter(it => it.qtySold > 0).map(it => ({ it, c: calc(it) })).sort((a, b) => (b.it.soldDate || '').localeCompare(a.it.soldDate || '') || b.it.createdAt - a.it.createdAt).slice(0, 8);
@@ -902,10 +954,12 @@
   function visibleRows() {
     const q = $('#q').value.trim().toLowerCase(), st = $('#fStatus').value, cat = $('#fCategory').value, pl = $('#fPlatform').value;
     return state.items.map(it => ({ it, c: calc(it) })).filter(({ it, c }) => {
-      if (st === 'unsold' ? c.qtyLeft === 0 : st && c.status !== st) return false;
+      if (st === 'instore') { if (!(it.inStore && c.qtyLeft > 0)) return false; }
+      else if (st === 'nostore') { if (!(!it.inStore && c.qtyLeft > 0)) return false; }
+      else if (st === 'unsold' ? c.qtyLeft === 0 : st && c.status !== st) return false;
       if (cat && it.category !== cat) return false;
       if (pl && it.platform !== pl) return false;
-      if (q && ![it.name, it.barcode, it.category, it.platform, it.source, it.notes].join(' ').toLowerCase().includes(q)) return false;
+      if (q && ![it.name, it.barcode, it.category, it.platform, it.source, it.notes, it.model, it.brand, it.size].join(' ').toLowerCase().includes(q)) return false;
       return true;
     }).sort((a, b) => {
       const k = sort.k; const va = pick(a, k), vb = pick(b, k);
@@ -915,7 +969,16 @@
   }
   function pick(r, k) { if (k in r.c) return r.c[k]; if (k === 'status') return ['stock', 'listed', 'partial', 'sold'].indexOf(r.c.status); const v = r.it[k]; return typeof v === 'string' ? v.toLowerCase() : v; }
 
+  function renderChips() {
+    const all = state.items.map(it => ({ it, c: calc(it) })); const n = f => all.filter(f).length;
+    const sc = [['', 'All', all.length], ['unsold', 'Unsold', n(r => r.c.qtyLeft > 0)], ['instore', 'On the store', n(r => r.it.inStore && r.c.qtyLeft > 0)], ['nostore', 'Not on store', n(r => !r.it.inStore && r.c.qtyLeft > 0)], ['sold', 'Sold', n(r => r.c.status === 'sold')]];
+    const st = $('#fStatus').value;
+    $('#statusChips').innerHTML = all.length ? sc.map(([v, l, k]) => `<button type="button" class="fchip ${st === v ? 'on' : ''}" data-fv="${v}">${l} <small>${k}</small></button>`).join('') : '';
+    const cats = uniq(state.items.map(i => i.category)); const cat = $('#fCategory').value;
+    $('#catChips').innerHTML = cats.length > 1 ? [['', 'All categories']].concat(cats.map(c => [c, c])).map(([v, l]) => `<button type="button" class="fchip ${cat === v ? 'on' : ''}" data-fv="${esc(v)}">${esc(l)}</button>`).join('') : '';
+  }
   function renderTable() {
+    renderChips();
     const rows = visibleRows();
     $$('th[data-k]').forEach(th => { th.classList.toggle('sorted', th.dataset.k === sort.k); th.classList.toggle('asc', th.dataset.k === sort.k && sort.dir === 'asc'); th.classList.toggle('desc', th.dataset.k === sort.k && sort.dir === 'desc'); });
     if (!rows.length) {
@@ -927,7 +990,8 @@
       return;
     }
     const meta = it => [it.category, it.platform ? 'on ' + it.platform : '', it.source ? 'from ' + it.source : ''].filter(Boolean).map(esc).join(' · ') + (it.inStore ? ' <span class="badge store">in store</span>' : '');
-    const th = it => it.photos.length ? `<img class="thumb" data-photo="${it.photos[0].id}" alt="">` : '';
+    const th = it => it.photos.length ? `<img class="thumb" data-photo="${it.photos[0].id}" alt="">` : `<div class="thumb ph">${esc((it.category || it.name || '?').trim().charAt(0).toUpperCase())}</div>`;
+    const storeBtn = (it, c, cls) => c.qtyLeft ? `<button type="button" class="btn ${cls} ${it.inStore ? 'on' : ''}" data-act="store">${it.inStore ? '✓ On store' : 'Add to store'}</button>` : '';
     $('#rows').innerHTML = rows.map(({ it, c }) => `
       <tr data-id="${it.id}">
         <td><div class="row-l">${th(it)}<div><div class="name">${esc(it.name)}</div><div class="meta">${meta(it)}</div></div></div></td>
@@ -940,7 +1004,7 @@
         <td class="num ${signCls(c.potential)}">${c.qtyLeft && it.expectedPrice ? fmt(c.potential) : '—'}</td>
         <td class="num ${signCls(c.realized)}">${c.qtySold ? fmt(c.realized) : '—'}</td>
         <td class="num">${pct(c.roi)}</td>
-        <td><div class="actions">${c.qtyLeft ? `<button type="button" class="btn sm" data-act="sale">Sold</button>` : ''}<button type="button" class="btn sm" data-act="edit">Edit</button></div></td>
+        <td><div class="actions">${c.qtyLeft ? `<button type="button" class="btn sm" data-act="sale">Sold</button>` : ''}${storeBtn(it, c, 'sm')}<button type="button" class="btn sm" data-act="edit">Edit</button></div></td>
       </tr>`).join('');
     $('#cards').innerHTML = rows.map(({ it, c }) => `
       <div class="card" data-id="${it.id}">
@@ -950,7 +1014,7 @@
           ${c.qtySold ? `<div><small>Realized</small><span class="${signCls(c.realized)}">${fmt(c.realized)}</span></div>` : `<div><small>Expected</small>${it.expectedPrice ? fmt(it.expectedPrice) : '—'}</div>`}
           ${c.qtyLeft && it.expectedPrice ? `<div><small>Potential</small><span class="${signCls(c.potential)}">${fmt(c.potential)}</span></div>` : `<div><small>ROI</small>${pct(c.roi)}</div>`}
         </div>
-        <div class="foot"><span class="meta">${fmtDate(it.purchaseDate)}</span><div class="actions">${c.qtyLeft ? `<button type="button" class="btn sm" data-act="sale">Sold</button>` : ''}<button type="button" class="btn sm" data-act="edit">Edit</button></div></div>
+        <div class="foot"><div class="actions">${c.qtyLeft ? `<button type="button" class="btn primary" data-act="sale">Mark sold</button>` : ''}${storeBtn(it, c, '')}<button type="button" class="btn" data-act="edit">Edit</button></div></div>
       </div>`).join('');
     const t = rows.reduce((a, { c }) => (a.inv += c.invested, a.pot += c.potential, a.rea += c.realized, a.n += 1, a), { inv: 0, pot: 0, rea: 0, n: 0 });
     $('#foot').innerHTML = `<tr><td colspan="4">${t.n} item${t.n === 1 ? '' : 's'} shown</td><td class="num">${fmt(t.inv)}<div class="meta" style="font-weight:400">tied up</div></td><td></td><td></td><td class="num ${signCls(t.pot)}">${fmt(t.pot)}</td><td class="num ${signCls(t.rea)}">${fmt(t.rea)}</td><td></td><td></td></tr>`;
@@ -1008,6 +1072,8 @@
     f.storePrice.placeholder = src.expectedPrice ? 'same as expected' : '0.00';
     formPhotos = it ? it.photos.map(p => ({ id: p.id, pub: p.pub })) : []; pendingBlobs = {}; removedPhotos = []; $('#photoHint').textContent = ''; renderPhotoRow();
     updatePreview();
+    $('#secStore').open = !!src.inStore; $('#secSale').open = !!(it && it.qtySold > 0); $('#secCost').open = false; $('#secSell').open = false; $('#secNotes').open = false;
+    updateSecHints();
     if (modalStack[modalStack.length - 1] === 'scanModal') swapModal('scanModal', 'itemModal'); else openModal('itemModal');
     if (!it && !prefill?.barcode) setTimeout(() => f.name.focus(), 50);
   }
@@ -1047,6 +1113,17 @@
     $('#preview').innerHTML = parts.filter(Boolean).join('');
   }
   itemForm.addEventListener('input', updatePreview);
+  function updateSecHints() {
+    const f = itemForm.elements; const n = formPhotos.length;
+    $('#secStoreHint').textContent = f.inStore.checked ? `On the store at ${fmt(num(f.storePrice.value) || num(f.expectedPrice.value))} · ${n} photo${n === 1 ? '' : 's'}` : 'Not on the store';
+    $('#secSaleHint').textContent = num(f.qtySold.value) > 0 ? `${num(f.qtySold.value)} sold at ${fmt(num(f.soldPrice.value))}` : 'Not sold yet';
+    $('#secCostHint').textContent = [f.source.value ? 'from ' + f.source.value : '', f.purchaseDate.value ? fmtDate(f.purchaseDate.value) : '', num(f.inboundCost.value) ? '+' + fmt(num(f.inboundCost.value)) + ' tax/extra' : ''].filter(Boolean).join(' · ') || 'Where and when you bought it';
+    $('#secSellHint').textContent = [f.platform.value, f.listed.checked ? 'listed' : '', f.feePct.value !== '' ? f.feePct.value + '% fee' : ''].filter(Boolean).join(' · ') || 'Platform, fee, shipping';
+    $('#secNotesHint').textContent = f.notes.value.trim() ? f.notes.value.trim().slice(0, 40) : 'None';
+  }
+  itemForm.addEventListener('input', updateSecHints); itemForm.addEventListener('change', updateSecHints);
+  // a field that fails validation inside a closed section opens that section so the message can show
+  itemForm.addEventListener('invalid', e => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
   itemForm.addEventListener('submit', e => {
     e.preventDefault();
     const raw = readItemForm(); const existing = state.items.find(i => i.id === raw.id);
@@ -1485,7 +1562,7 @@
     const cat = $('#importCategory').value.trim();
     if (!importRows.length) { $('#importPreview').innerHTML = ''; $('#importStatus').textContent = 'No items recognized. Try one item per line: name, cost, qty.'; $('#importAddBtn').disabled = true; return; }
     const hasDate = importRows.some(r => r.date);
-    $('#importPreview').innerHTML = `<table class="imp-table"><thead><tr><th>Name</th><th>Qty</th><th>Cost/unit</th><th>Expected</th><th>Category</th>${hasDate ? '<th>Bought</th>' : ''}<th></th></tr></thead><tbody>${importRows.map((r, i) => `<tr data-i="${i}"><td><input class="nm" value="${esc(r.name)}"></td><td><input class="n" type="number" min="1" step="1" value="${r.qty}"></td><td><input class="n" type="number" min="0" step="0.01" value="${(+r.cost).toFixed(2)}"></td><td><input class="n" type="number" min="0" step="0.01" value="${r.expected || ''}"></td><td><input value="${esc(r.category || cat)}"></td>${hasDate ? `<td><input type="date" class="n" value="${esc(r.date || '')}"></td>` : ''}<td><span class="rm" title="Remove">✕</span></td></tr>`).join('')}</tbody></table>`;
+    $('#importPreview').innerHTML = `<table class="imp-table"><thead><tr><th>Name</th><th>Qty</th><th>Cost/unit</th><th>Expected</th><th>Category</th>${hasDate ? '<th>Bought</th>' : ''}<th></th></tr></thead><tbody>${importRows.map((r, i) => `<tr data-i="${i}"><td><input class="nm" value="${esc(r.name)}"></td><td><input class="n" type="number" min="1" step="1" value="${r.qty}"></td><td><input class="n" type="number" min="0" step="any" value="${(+r.cost).toFixed(2)}"></td><td><input class="n" type="number" min="0" step="any" value="${r.expected || ''}"></td><td><input value="${esc(r.category || cat)}"></td>${hasDate ? `<td><input type="date" class="n" value="${esc(r.date || '')}"></td>` : ''}<td><span class="rm" title="Remove">✕</span></td></tr>`).join('')}</tbody></table>`;
     $$('#importPreview .rm').forEach(x => x.onclick = () => { x.closest('tr').remove(); $('#importStatus').textContent = `${$$('#importPreview tbody tr').length} items ready`; });
     const isHd = importRows.some(r => r.link || (r.notes || '').startsWith('HD SKU'));
     $('#importStatus').textContent = `${importRows.length} item${importRows.length === 1 ? '' : 's'} recognized${isHd ? ' from a Home Depot export' : ''}. Fix anything in the table, then Add.`; $('#importAddBtn').disabled = false;
@@ -1622,8 +1699,16 @@
   const rowClick = e => {
     const btn = e.target.closest('button[data-act]'); const tr = e.target.closest('[data-id]'); if (!tr) return;
     const it = state.items.find(i => i.id === tr.dataset.id); if (!it) return;
-    if (btn?.dataset.act === 'sale') openSale(it); else openItem(it);
+    if (btn?.dataset.act === 'sale') openSale(it);
+    else if (btn?.dataset.act === 'store') {
+      if (!it.inStore && !(it.storePrice || it.expectedPrice)) { openItem(it); $('#secStore').open = true; itemForm.elements.inStore.checked = true; updateSecHints(); toast('Set a store price, then Save'); setTimeout(() => itemForm.elements.storePrice.focus(), 80); return; }
+      it.inStore = !it.inStore; save(); render(); toast(it.inStore ? 'Added to the store. Publish to update the site.' : 'Removed from the store. Publish to update the site.');
+    }
+    else openItem(it);
   };
+  $('#statusChips').addEventListener('click', e => { const b = e.target.closest('[data-fv]'); if (!b) return; $('#fStatus').value = b.dataset.fv; renderTable(); });
+  $('#catChips').addEventListener('click', e => { const b = e.target.closest('[data-fv]'); if (!b) return; $('#fCategory').value = b.dataset.fv; renderTable(); });
+  $('#fSort').addEventListener('change', e => { const [k, dir] = e.target.value.split(':'); sort = { k, dir }; renderTable(); });
   $('#rows').addEventListener('click', rowClick); $('#cards').addEventListener('click', rowClick);
   $$('th[data-k]').forEach(th => th.onclick = () => { const k = th.dataset.k; sort = sort.k === k ? { k, dir: sort.dir === 'asc' ? 'desc' : 'asc' } : { k, dir: ['name', 'status'].includes(k) ? 'asc' : 'desc' }; renderTable(); });
   ['#q', '#fStatus', '#fCategory', '#fPlatform'].forEach(s => $(s).addEventListener('input', renderTable));
