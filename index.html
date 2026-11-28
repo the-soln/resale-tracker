@@ -270,6 +270,10 @@
   .fchip small { color: var(--text-3); font-weight: 500; margin-left: 2px; }
   .fchip.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; } .fchip.on small { color: inherit; opacity: .75; }
   .sale-row[data-id] { cursor: pointer; } .sale-row .chev { color: var(--text-3); font-size: 20px; margin-left: 8px; }
+  .sline { display: grid; grid-template-columns: 64px 1fr 1.3fr 36px; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .sline.head { font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 4px; }
+  .sline input { min-width: 0; padding-left: 8px !important; padding-right: 6px !important; }
+  .sline .x { border: 0; background: var(--surface-2); color: var(--text-2); width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-size: 14px; }
   .thumb.ph { display: flex; align-items: center; justify-content: center; color: var(--text-3); font-weight: 700; font-size: 18px; }
   details.sec { border: 1px solid var(--border); border-radius: 10px; margin-top: 10px; background: var(--bg); }
   details.sec > summary { list-style: none; cursor: pointer; padding: 14px; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
@@ -482,12 +486,11 @@
         <div class="field full"><label>Listing link (optional)</label><input name="listingUrl" type="url" placeholder="https://"></div>
       </div>
     </details>
-    <details class="sec" id="secSale"><summary><span>Sale</span><small id="secSaleHint"></small></summary>
-      <div class="grid">
-        <div class="field"><label>Units sold</label><input name="qtySold" type="number" min="0" step="1" value="0" inputmode="numeric"></div>
-        <div class="field"><label>Sold price / unit</label><input name="soldPrice" type="number" min="0" step="any" placeholder="0.00" inputmode="decimal"></div>
-        <div class="field"><label>Sold date</label><input name="soldDate" type="date"></div>
-        <div class="field"><label>Payout deposited to</label><select name="payoutTo"><option value="">— not tracked —</option></select></div>
+    <details class="sec" id="secSale"><summary><span>Sales</span><small id="secSaleHint"></small></summary>
+      <div class="field full">
+        <div id="saleLines"></div>
+        <button type="button" class="btn sm" id="saleLineAdd">+ Add a sale</button>
+        <div class="hint">One line per sale. To set the fee, shipping or payout account for a sale, tap it under Recent sales on the Home tab.</div>
       </div>
     </details>
     <details class="sec" id="secCost"><summary><span>Purchase details</span><small id="secCostHint"></small></summary>
@@ -540,6 +543,19 @@
       <button type="submit" class="btn primary" id="saleSubmitBtn">Save sale</button>
     </div></div>
   </form>
+</div>
+
+<!-- All sales for one item -->
+<div class="modal" id="salesListModal">
+  <div class="dialog" style="max-width:460px">
+    <h3><span>Sales</span> <button type="button" class="x" data-close aria-label="Close">✕</button></h3>
+    <div id="salesListName" style="font-weight:600"></div><div class="hint" id="salesListMeta"></div>
+    <div id="salesListRows" style="margin-top:10px"></div>
+    <div class="dlg-actions"><span></span><div class="right">
+      <button type="button" class="btn" data-close>Close</button>
+      <button type="button" class="btn primary" id="salesListAdd">Record a sale</button>
+    </div></div>
+  </div>
 </div>
 
 <!-- Account modal -->
@@ -722,19 +738,46 @@
     catch (e) { toast('Could not save (storage blocked?)'); }
   }
   const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
+  // Each sale is its own line: { id, qty, price, date, feePct, shipOut, payoutTo }.
+  // qtySold / soldPrice / soldDate / payoutTo on the item are totals derived from the lines.
+  function normSales(it) {
+    if (!Array.isArray(it.sales)) return null;
+    return it.sales.filter(x => x && num(x.qty) > 0).map(x => ({ id: x.id || uid(), qty: Math.max(1, Math.round(num(x.qty))), price: num(x.price), date: x.date || '', feePct: x.feePct === '' || x.feePct == null ? null : num(x.feePct), shipOut: num(x.shipOut), payoutTo: x.payoutTo || '' }));
+  }
+  function deriveSold(it) {
+    const q = it.sales.reduce((a, x) => a + x.qty, 0);
+    it.qtySold = q; it.soldPrice = q ? it.sales.reduce((a, x) => a + x.qty * x.price, 0) / q : 0;
+    it.soldDate = it.sales.reduce((d, x) => (x.date > d ? x.date : d), '');
+    it.payoutTo = q ? (it.sales[it.sales.length - 1].payoutTo || '') : '';
+    return it;
+  }
+  function syncSales(it) {
+    const line = (qty, price) => ({ id: uid(), qty, price, date: it.soldDate || '', feePct: it.feePct == null ? null : it.feePct, shipOut: num(it.shipOut), payoutTo: it.payoutTo || '' });
+    let sales = normSales(it);
+    if (!sales) sales = it.qtySold > 0 ? [line(it.qtySold, it.soldPrice)] : [];   // first run: one line from the old totals
+    else {
+      const q = sales.reduce((a, x) => a + x.qty, 0), rev = sales.reduce((a, x) => a + x.qty * x.price, 0);
+      if (q !== it.qtySold || Math.abs(rev - it.qtySold * it.soldPrice) > 0.005 * Math.max(1, q)) {
+        // the totals were changed from outside the lines (an update file or an older backup)
+        const dq = it.qtySold - q, drev = it.qtySold * it.soldPrice - rev;
+        if (dq > 0 && drev >= 0) sales.push(line(dq, drev / dq)); else sales = it.qtySold > 0 ? [line(it.qtySold, it.soldPrice)] : [];
+      }
+    }
+    it.sales = sales; return deriveSold(it);
+  }
   function normalize(it) {
-    return {
+    return syncSales({
       id: it.id || uid(), name: it.name || '', barcode: String(it.barcode || '').trim(), category: it.category || '', source: it.source || '', platform: it.platform || '',
       purchaseDate: it.purchaseDate || '', qty: Math.max(1, Math.round(num(it.qty) || 1)),
       buyPrice: num(it.buyPrice), inboundCost: num(it.inboundCost), expectedPrice: num(it.expectedPrice),
       feePct: it.feePct === '' || it.feePct == null ? null : num(it.feePct), shipOut: num(it.shipOut), listed: !!it.listed,
       paidWith: it.paidWith || '', payoutTo: it.payoutTo || '',
-      qtySold: Math.max(0, Math.round(num(it.qtySold))), soldPrice: num(it.soldPrice), soldDate: it.soldDate || '',
+      qtySold: Math.max(0, Math.round(num(it.qtySold))), soldPrice: num(it.soldPrice), soldDate: it.soldDate || '', sales: it.sales,
       notes: it.notes || '', createdAt: it.createdAt || Date.now(),
       inStore: !!it.inStore, storePrice: num(it.storePrice), condition: it.condition || '', listingUrl: it.listingUrl || '',
       brand: it.brand || '', model: it.model || '', retail: num(it.retail), size: it.size || '', storeDesc: it.storeDesc || '',
       photos: Array.isArray(it.photos) && it.photos.length ? it.photos.filter(p => p && p.id).map(p => ({ id: p.id, pub: !!p.pub })) : (num(it.photoVer) > 0 ? [{ id: it.id, pub: num(it.photoPublished) === num(it.photoVer) }] : [])
-    };
+    });
   }
   function normalizeAcct(a) {
     return { id: a.id || uid(), name: a.name || '', kind: a.kind || 'credit', start: num(a.start), startDate: a.startDate || '',
@@ -757,20 +800,24 @@
   const b64ToBlob = (b64, type = 'image/jpeg') => { const bin = atob(b64); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type }); };
 
   // ---------- math ----------
+  const saleFee = (it, x) => (x.feePct == null ? (it.feePct == null ? state.settings.feePct : it.feePct) : x.feePct) / 100;
+  const salePayout = (it, x) => (x.price * (1 - saleFee(it, x)) - num(x.shipOut)) * x.qty;
+  const saleProfit = (it, x) => salePayout(it, x) - (it.buyPrice + it.inboundCost) * x.qty;
   function calc(it) {
     const fee = (it.feePct == null ? state.settings.feePct : it.feePct) / 100;
     const unitCost = it.buyPrice + it.inboundCost;
     const qtySold = Math.min(it.qtySold, it.qty);
     const qtyLeft = it.qty - qtySold;
     const unitPotential = it.expectedPrice * (1 - fee) - it.shipOut - unitCost;
-    const unitRealized = it.soldPrice * (1 - fee) - it.shipOut - unitCost;
+    const lines = Array.isArray(it.sales) ? it.sales : (it.qtySold > 0 ? [{ qty: it.qtySold, price: it.soldPrice, feePct: it.feePct, shipOut: it.shipOut }] : []);
+    const payout = lines.reduce((a, x) => a + salePayout(it, x), 0);     // what the platform pays out
+    const revenue = lines.reduce((a, x) => a + x.price * x.qty, 0);
     const potential = it.expectedPrice > 0 ? unitPotential * qtyLeft : 0;
-    const realized = unitRealized * qtySold;
+    const realized = payout - unitCost * qtySold;
+    const unitRealized = qtySold ? realized / qtySold : 0;
     const invested = unitCost * qtyLeft;
     const costSold = unitCost * qtySold;
-    const revenue = it.soldPrice * qtySold;
     const spent = unitCost * it.qty;                                   // what left your card at purchase
-    const payout = (it.soldPrice * (1 - fee) - it.shipOut) * qtySold;   // what the platform pays out
     const status = qtySold >= it.qty ? 'sold' : qtySold > 0 ? 'partial' : it.listed ? 'listed' : 'stock';
     const roi = qtySold > 0 && costSold > 0 ? realized / costSold : (qtyLeft > 0 && unitCost > 0 && it.expectedPrice > 0 ? unitPotential / unitCost : null);
     return { fee, unitCost, qtySold, qtyLeft, unitPotential, unitRealized, potential, realized, invested, costSold, revenue, spent, payout, status, roi };
@@ -781,7 +828,7 @@
     for (const it of state.items) {
       const c = calc(it);
       if (it.paidWith && m[it.paidWith]) { m[it.paidWith].spent += c.spent; m[it.paidWith].nSpent++; }
-      if (it.payoutTo && m[it.payoutTo] && c.qtySold > 0) { m[it.payoutTo].deposits += c.payout; m[it.payoutTo].nDep++; }
+      for (const x of it.sales) if (x.payoutTo && m[x.payoutTo]) { m[x.payoutTo].deposits += salePayout(it, x); m[x.payoutTo].nDep++; }
     }
     for (const k in m) m[k].available = m[k].a.start + m[k].adj - m[k].spent + m[k].deposits;
     return m;
@@ -820,7 +867,7 @@
   function renderHome() {
     const t = { realized: 0, potential: 0, invested: 0, unitsLeft: 0, unitsSold: 0, month: 0, monthUnits: 0, revenue: 0 };
     const ym = new Date().toISOString().slice(0, 7);
-    for (const it of state.items) { const c = calc(it); t.realized += c.realized; t.potential += c.potential; t.invested += c.invested; t.unitsLeft += c.qtyLeft; t.unitsSold += c.qtySold; t.revenue += c.revenue; if (c.qtySold && it.soldDate && it.soldDate.slice(0, 7) === ym) { t.month += c.realized; t.monthUnits += c.qtySold; } }
+    for (const it of state.items) { const c = calc(it); t.realized += c.realized; t.potential += c.potential; t.invested += c.invested; t.unitsLeft += c.qtyLeft; t.unitsSold += c.qtySold; t.revenue += c.revenue; for (const x of it.sales) if (x.date && x.date.slice(0, 7) === ym) { t.month += saleProfit(it, x); t.monthUnits += x.qty; } }
     $('#homeHero').innerHTML = `<div class="lbl">Realized profit, all time</div><div class="big">${fmt(t.realized)}</div><div class="row"><div class="mini"><div class="l">This month</div><div class="v">${fmt0(t.month)}</div></div><div class="mini"><div class="l">Still to make</div><div class="v">${fmt0(t.potential)}</div></div><div class="mini"><div class="l">Tied up</div><div class="v">${fmt0(t.invested)}</div></div></div>`;
     const rows = [];
     const dirty = storeDirty(); $('#publishDot').hidden = !dirty;
@@ -835,8 +882,8 @@
     if (notInStore) rows.push(['🛍️', '', `${notInStore} in-stock item${notInStore === 1 ? '' : 's'} not listed on the store`, 'Tap "Add to store" on each one', () => { setTab('items'); $('#fStatus').value = 'nostore'; renderTable(); }]);
     $('#attn').innerHTML = rows.map((r, i) => `<div class="row" data-attn="${i}"><div class="ic ${r[1]}">${r[0]}</div><div class="t"><b>${esc(r[2])}</b><small>${esc(r[3])}</small></div><span class="go">›</span></div>`).join('');
     $$('#attn [data-attn]').forEach(el => el.onclick = () => rows[+el.dataset.attn][4]());
-    const sales = state.items.filter(it => it.qtySold > 0).map(it => ({ it, c: calc(it) })).sort((a, b) => (b.it.soldDate || '').localeCompare(a.it.soldDate || '') || b.it.createdAt - a.it.createdAt).slice(0, 8);
-    $('#recentSales').innerHTML = sales.length ? sales.map(({ it, c }) => `<div class="sale-row" data-id="${it.id}" role="button" tabindex="0"><div class="t"><b>${esc(it.name)}</b><small>${c.qtySold} sold${it.soldDate ? ' · ' + fmtDate(it.soldDate) : ''}${it.platform ? ' · ' + esc(it.platform) : ''}</small></div><div class="p ${signCls(c.realized)}">${fmt(c.realized)}</div><span class="chev">›</span></div>`).join('') : '<div class="hint" style="margin:0">No sales yet. Tap <b>Sold</b> when something goes.</div>';
+    const sales = state.items.flatMap(it => it.sales.map(x => ({ it, x }))).sort((a, b) => (b.x.date || '').localeCompare(a.x.date || '') || b.it.createdAt - a.it.createdAt).slice(0, 10);
+    $('#recentSales').innerHTML = sales.length ? sales.map(({ it, x }) => { const pr = saleProfit(it, x); return `<div class="sale-row" data-id="${it.id}" data-sale="${x.id}" role="button" tabindex="0"><div class="t"><b>${esc(it.name)}</b><small>${x.qty} × ${fmt(x.price)}${x.date ? ' · ' + fmtDate(x.date) : ''}${it.platform ? ' · ' + esc(it.platform) : ''}</small></div><div class="p ${signCls(pr)}">${fmt(pr)}</div><span class="chev">›</span></div>`; }).join('') : '<div class="hint" style="margin:0">No sales yet. Tap <b>Sold</b> when something goes.</div>';
   }
   const fmt0 = n => { const c = state.settings.currency; return (n < -0.5 ? '−' : '') + c + Math.round(Math.abs(n)).toLocaleString(); };
   // ---------- sold: pick an item ----------
@@ -895,7 +942,7 @@
     const idx = Object.fromEntries(months.map((m, i) => [m.key, i]));
     for (const it of state.items) {
       const c = calc(it);
-      if (c.qtySold > 0 && it.soldDate && idx[it.soldDate.slice(0, 7)] != null) { const m = months[idx[it.soldDate.slice(0, 7)]]; m.v += c.realized; m.n += c.qtySold; }
+      for (const x of it.sales) if (x.date && idx[x.date.slice(0, 7)] != null) { const m = months[idx[x.date.slice(0, 7)]]; m.v += saleProfit(it, x); m.n += x.qty; }
     }
     const wrap = $('#chart'); const tip = $('#chartTip');
     const W = Math.max(320, wrap.clientWidth || 1000), H = 200, padL = 50, padR = 8, padT = 14, padB = 26;
@@ -993,7 +1040,7 @@
     }
     const meta = it => [it.category, it.platform ? 'on ' + it.platform : '', it.source ? 'from ' + it.source : ''].filter(Boolean).map(esc).join(' · ') + (it.inStore ? ' <span class="badge store">in store</span>' : '');
     const th = it => it.photos.length ? `<img class="thumb" data-photo="${it.photos[0].id}" alt="">` : `<div class="thumb ph">${esc((it.category || it.name || '?').trim().charAt(0).toUpperCase())}</div>`;
-    const saleBtn = (c, cls) => c.qtySold > 0 ? `<button type="button" class="btn ${cls}" data-act="editsale">Edit sale</button>` : '';
+    const saleBtn = (c, cls, it) => it.sales.length ? `<button type="button" class="btn ${cls}" data-act="editsale">${it.sales.length > 1 ? `Sales (${it.sales.length})` : 'Edit sale'}</button>` : '';
     const storeBtn = (it, c, cls) => c.qtyLeft ? `<button type="button" class="btn ${cls} ${it.inStore ? 'on' : ''}" data-act="store">${it.inStore ? '✓ On store' : 'Add to store'}</button>` : '';
     $('#rows').innerHTML = rows.map(({ it, c }) => `
       <tr data-id="${it.id}">
@@ -1007,7 +1054,7 @@
         <td class="num ${signCls(c.potential)}">${c.qtyLeft && it.expectedPrice ? fmt(c.potential) : '—'}</td>
         <td class="num ${signCls(c.realized)}">${c.qtySold ? fmt(c.realized) : '—'}</td>
         <td class="num">${pct(c.roi)}</td>
-        <td><div class="actions">${c.qtyLeft ? `<button type="button" class="btn sm" data-act="sale">Sold</button>` : ''}${saleBtn(c, 'sm')}${storeBtn(it, c, 'sm')}<button type="button" class="btn sm" data-act="edit">Edit</button></div></td>
+        <td><div class="actions">${c.qtyLeft ? `<button type="button" class="btn sm" data-act="sale">Sold</button>` : ''}${saleBtn(c, 'sm', it)}${storeBtn(it, c, 'sm')}<button type="button" class="btn sm" data-act="edit">Edit</button></div></td>
       </tr>`).join('');
     $('#cards').innerHTML = rows.map(({ it, c }) => `
       <div class="card" data-id="${it.id}">
@@ -1017,7 +1064,7 @@
           ${c.qtySold ? `<div><small>Realized</small><span class="${signCls(c.realized)}">${fmt(c.realized)}</span></div>` : `<div><small>Expected</small>${it.expectedPrice ? fmt(it.expectedPrice) : '—'}</div>`}
           ${c.qtyLeft && it.expectedPrice ? `<div><small>Potential</small><span class="${signCls(c.potential)}">${fmt(c.potential)}</span></div>` : `<div><small>ROI</small>${pct(c.roi)}</div>`}
         </div>
-        <div class="foot"><div class="actions">${c.qtyLeft ? `<button type="button" class="btn primary" data-act="sale">Mark sold</button>` : ''}${saleBtn(c, '')}${storeBtn(it, c, '')}<button type="button" class="btn" data-act="edit">Edit</button></div></div>
+        <div class="foot"><div class="actions">${c.qtyLeft ? `<button type="button" class="btn primary" data-act="sale">Mark sold</button>` : ''}${saleBtn(c, '', it)}${storeBtn(it, c, '')}<button type="button" class="btn" data-act="edit">Edit</button></div></div>
       </div>`).join('');
     const t = rows.reduce((a, { c }) => (a.inv += c.invested, a.pot += c.potential, a.rea += c.realized, a.n += 1, a), { inv: 0, pot: 0, rea: 0, n: 0 });
     $('#foot').innerHTML = `<tr><td colspan="4">${t.n} item${t.n === 1 ? '' : 's'} shown</td><td class="num">${fmt(t.inv)}<div class="meta" style="font-weight:400">tied up</div></td><td></td><td></td><td class="num ${signCls(t.pot)}">${fmt(t.pot)}</td><td class="num ${signCls(t.rea)}">${fmt(t.rea)}</td><td></td><td></td></tr>`;
@@ -1062,7 +1109,6 @@
     const lastAcct = state.items.slice().sort((a, b) => b.createdAt - a.createdAt).find(i => i.paidWith)?.paidWith || '';
     const src = it || Object.assign({ purchaseDate: today(), qty: 1, qtySold: 0, feePct: null, paidWith: lastAcct }, prefill || {});
     acctOptions(f.paidWith, src.paidWith, a => a.kind !== 'payout');
-    acctOptions(f.payoutTo, src.payoutTo);
     f.condition.value = src.condition || '';
     for (const el of f) {
       if (!el.name || el.tagName === 'SELECT') continue;
@@ -1073,6 +1119,7 @@
     }
     f.feePct.placeholder = `default ${state.settings.feePct}%`;
     f.storePrice.placeholder = src.expectedPrice ? 'same as expected' : '0.00';
+    formSales = it ? it.sales.map(x => ({ ...x })) : []; renderSaleLines();
     formPhotos = it ? it.photos.map(p => ({ id: p.id, pub: p.pub })) : []; pendingBlobs = {}; removedPhotos = []; $('#photoHint').textContent = ''; renderPhotoRow();
     updatePreview();
     $('#secStore').open = !!src.inStore; $('#secSale').open = !!(it && it.qtySold > 0); $('#secCost').open = false; $('#secSell').open = false; $('#secNotes').open = false;
@@ -1081,6 +1128,13 @@
     if (!it && !prefill?.barcode) setTimeout(() => f.name.focus(), 50);
   }
   let formPhotos = [], pendingBlobs = {}, removedPhotos = [];
+  let formSales = [];
+  function renderSaleLines() {
+    $('#saleLines').innerHTML = formSales.length ? `<div class="sline head"><span>Units</span><span>Price each</span><span>Date</span><span></span></div>` + formSales.map((x, k) => `<div class="sline" data-k="${k}"><input type="number" data-f="qty" min="1" step="1" inputmode="numeric" value="${x.qty}" aria-label="Units"><input type="number" data-f="price" min="0" step="any" inputmode="decimal" value="${x.price === '' ? '' : +(+x.price).toFixed(2)}" aria-label="Price each"><input type="date" data-f="date" value="${esc(x.date || '')}" aria-label="Date"><button type="button" class="x" data-del aria-label="Remove this sale">✕</button></div>`).join('') : '<div class="hint" style="margin:0 0 8px">No sales logged for this item.</div>';
+  }
+  $('#saleLines').addEventListener('input', e => { const r = e.target.closest('[data-k]'); const f = e.target.dataset.f; if (!r || !f) return; formSales[+r.dataset.k][f] = f === 'date' ? e.target.value : e.target.value === '' ? '' : num(e.target.value); });
+  $('#saleLines').addEventListener('click', e => { const d = e.target.closest('[data-del]'); if (!d) return; formSales.splice(+d.closest('[data-k]').dataset.k, 1); renderSaleLines(); updatePreview(); updateSecHints(); });
+  $('#saleLineAdd').onclick = () => { const f = itemForm.elements; formSales.push({ id: uid(), qty: 1, price: num(f.expectedPrice.value) || '', date: today(), feePct: null, shipOut: num(f.shipOut.value), payoutTo: '' }); renderSaleLines(); updatePreview(); updateSecHints(); const inp = $('#saleLines .sline:last-child [data-f="price"]'); if (inp) inp.focus(); };
   async function renderPhotoRow() {
     const row = $('#photoRow');
     row.innerHTML = formPhotos.map((p, i) => `<div class="pth" data-pid="${p.id}"><img alt="" data-photo="${p.id}">${i === 0 ? '<span class="first">cover</span>' : ''}<button type="button" class="rm" title="Remove">✕</button></div>`).join('') || '<span class="hint" style="margin:0">No photos yet.</span>';
@@ -1098,7 +1152,8 @@
     const f = itemForm.elements; const o = {};
     for (const el of f) { if (!el.name) continue; o[el.name] = el.type === 'checkbox' ? el.checked : el.value; }
     if (o.feePct === '') o.feePct = null;
-    return o;
+    o.sales = formSales.filter(x => num(x.qty) > 0).map(x => ({ ...x, qty: Math.max(1, Math.round(num(x.qty))), price: num(x.price) }));
+    return deriveSold(o);
   }
   function updatePreview() {
     const it = normalize(readItemForm()); const c = calc(it);
@@ -1119,7 +1174,8 @@
   function updateSecHints() {
     const f = itemForm.elements; const n = formPhotos.length;
     $('#secStoreHint').textContent = f.inStore.checked ? `On the store at ${fmt(num(f.storePrice.value) || num(f.expectedPrice.value))} · ${n} photo${n === 1 ? '' : 's'}` : 'Not on the store';
-    $('#secSaleHint').textContent = num(f.qtySold.value) > 0 ? `${num(f.qtySold.value)} sold at ${fmt(num(f.soldPrice.value))}` : 'Not sold yet';
+    const sl = formSales.filter(x => num(x.qty) > 0); const sq = sl.reduce((a, x) => a + Math.round(num(x.qty)), 0);
+    $('#secSaleHint').textContent = sq ? `${sq} sold in ${sl.length} sale${sl.length === 1 ? '' : 's'} · ${fmt(sl.reduce((a, x) => a + Math.round(num(x.qty)) * num(x.price), 0))}` : 'Not sold yet';
     $('#secCostHint').textContent = [f.source.value ? 'from ' + f.source.value : '', f.purchaseDate.value ? fmtDate(f.purchaseDate.value) : '', num(f.inboundCost.value) ? '+' + fmt(num(f.inboundCost.value)) + ' tax/extra' : ''].filter(Boolean).join(' · ') || 'Where and when you bought it';
     $('#secSellHint').textContent = [f.platform.value, f.listed.checked ? 'listed' : '', f.feePct.value !== '' ? f.feePct.value + '% fee' : ''].filter(Boolean).join(' · ') || 'Platform, fee, shipping';
     $('#secNotesHint').textContent = f.notes.value.trim() ? f.notes.value.trim().slice(0, 40) : 'None';
@@ -1130,9 +1186,9 @@
   itemForm.addEventListener('submit', e => {
     e.preventDefault();
     const raw = readItemForm(); const existing = state.items.find(i => i.id === raw.id);
+    const haveQty = Math.max(1, Math.round(num(raw.qty) || 1));
+    if (raw.qtySold > haveQty) { $('#secSale').open = true; toast(`Sales add up to ${raw.qtySold} units but the quantity is ${haveQty}. Fix one of them.`); return; }
     const it = normalize(Object.assign({}, existing || {}, raw, { id: existing ? existing.id : undefined }));
-    if (it.qtySold > it.qty) it.qtySold = it.qty;
-    if (it.qtySold > 0 && !it.soldDate) it.soldDate = today();
     it.photos = formPhotos.map(p => ({ id: p.id, pub: p.pub }));
     for (const id in pendingBlobs) idb.put(id, pendingBlobs[id]).catch(() => toast('A photo could not be saved'));
     for (const id of removedPhotos) { idb.del(id); thumbUrls.delete(id); }
@@ -1261,63 +1317,67 @@
 
   // ---------- sale modal ----------
   const saleModal = $('#saleModal'), saleForm = $('#saleForm');
-  let saleEdit = false, saleShownPrice = '';
-  function openSale(it, edit) {
-    const c = calc(it); const f = saleForm.elements;
-    saleForm.reset(); saleEdit = !!edit && c.qtySold > 0;
+  let saleLineId = '';
+  const saleLineLabel = x => `${x.qty} × ${fmt(x.price)}${x.date ? ' · ' + fmtDate(x.date) : ''}`;
+  function openSale(it, lineId) {
+    const c = calc(it); const f = saleForm.elements; const ln = lineId ? it.sales.find(x => x.id === lineId) : null;
+    saleForm.reset(); saleLineId = ln ? ln.id : '';
     f.id.value = it.id;
-    if (saleEdit) { f.qty.value = c.qtySold; f.qty.max = it.qty; f.price.value = saleShownPrice = it.soldPrice ? String(+it.soldPrice.toFixed(2)) : ''; f.date.value = it.soldDate || ''; }
-    else { f.qty.value = 1; f.qty.max = c.qtyLeft; f.price.value = it.expectedPrice || ''; f.date.value = today(); }
-    $('#saleTitle').textContent = saleEdit ? 'Edit sale' : 'Record sale';
-    $('#saleQtyLabel').textContent = saleEdit ? 'Units sold (total)' : 'Units sold now';
-    $('#salePriceLabel').textContent = saleEdit && c.qtySold > 1 ? 'Sold price / unit (average)' : 'Sold price / unit';
-    $('#saleRemoveBtn').style.display = saleEdit ? '' : 'none';
-    $('#saleSubmitBtn').textContent = saleEdit ? 'Save' : 'Save sale';
-    $('#saleNote').innerHTML = !saleEdit && c.qtySold > 0 ? `<div class="hint">Already sold: ${c.qtySold} at ${fmt(it.soldPrice)} each. <button type="button" class="btn sm" id="saleFixBtn">Fix that sale</button></div>` : '';
-    const fix = $('#saleFixBtn'); if (fix) fix.onclick = () => openSale(it, true);
-    f.feePct.value = it.feePct == null ? '' : it.feePct; f.feePct.placeholder = `default ${state.settings.feePct}%`;
-    f.shipOut.value = it.shipOut || '';
-    const lastPayout = it.payoutTo || state.items.slice().sort((a, b) => b.createdAt - a.createdAt).find(i => i.payoutTo)?.payoutTo || '';
+    const defFee = it.feePct == null ? state.settings.feePct : it.feePct;
+    if (ln) { f.qty.value = ln.qty; f.qty.max = c.qtyLeft + ln.qty; f.price.value = +ln.price.toFixed(2); f.date.value = ln.date || ''; f.feePct.value = ln.feePct == null ? '' : ln.feePct; f.shipOut.value = ln.shipOut || ''; }
+    else { f.qty.value = 1; f.qty.max = c.qtyLeft; f.price.value = it.expectedPrice || ''; f.date.value = today(); f.feePct.value = it.feePct == null ? '' : it.feePct; f.shipOut.value = it.shipOut || ''; }
+    f.feePct.placeholder = `default ${defFee}%`;
+    $('#saleTitle').textContent = ln ? 'Edit sale' : 'Record sale';
+    $('#saleQtyLabel').textContent = ln ? 'Units in this sale' : 'Units sold now';
+    $('#salePriceLabel').textContent = 'Sold price / unit';
+    $('#saleRemoveBtn').style.display = ln ? '' : 'none';
+    $('#saleSubmitBtn').textContent = ln ? 'Save' : 'Save sale';
+    $('#saleNote').innerHTML = !ln && it.sales.length ? `<div class="hint">Earlier sales, tap one to fix it:</div><div class="lookup-links">${it.sales.map(x => `<button type="button" class="btn sm" data-fix="${x.id}">${saleLineLabel(x)}</button>`).join('')}</div>` : '';
+    $$('#saleNote [data-fix]').forEach(b => b.onclick = () => openSale(it, b.dataset.fix));
+    const lastPayout = ln ? ln.payoutTo : (it.payoutTo || state.items.slice().sort((a, b) => b.createdAt - a.createdAt).find(i => i.payoutTo)?.payoutTo || '');
     acctOptions(f.payoutTo, lastPayout);
     $('#saleItemName').textContent = it.name;
-    $('#saleItemMeta').textContent = saleEdit ? `${it.qty} bought · cost ${fmt(c.unitCost)}/unit` : `${c.qtyLeft} unit${c.qtyLeft === 1 ? '' : 's'} left · cost ${fmt(c.unitCost)}/unit`;
-    updateSalePreview(); if (modalStack[modalStack.length - 1] === 'saleModal') { /* already open: switched between record and edit */ } else if (modalStack[modalStack.length - 1] === 'soldPickModal') swapModal('soldPickModal', 'saleModal'); else openModal('saleModal');
+    $('#saleItemMeta').textContent = ln ? `${it.qty} bought · ${c.qtySold} sold in ${it.sales.length} sale${it.sales.length === 1 ? '' : 's'} · cost ${fmt(c.unitCost)}/unit` : `${c.qtyLeft} unit${c.qtyLeft === 1 ? '' : 's'} left · cost ${fmt(c.unitCost)}/unit`;
+    updateSalePreview();
+    const top = modalStack[modalStack.length - 1];
+    if (top === 'saleModal') { /* switched between record and edit in place */ } else if (top === 'soldPickModal' || top === 'salesListModal') swapModal(top, 'saleModal'); else openModal('saleModal');
     setTimeout(() => f.price.select(), 50);
+  }
+  function readSaleForm(it) {
+    const f = saleForm.elements;
+    return { qty: Math.max(1, Math.round(num(f.qty.value))), price: num(f.price.value), date: f.date.value || '', feePct: f.feePct.value === '' ? (it.feePct == null ? state.settings.feePct : it.feePct) : num(f.feePct.value), shipOut: num(f.shipOut.value), payoutTo: f.payoutTo.value };
   }
   function updateSalePreview() {
     const f = saleForm.elements; const it = state.items.find(i => i.id === f.id.value); if (!it) return;
-    const fee = (f.feePct.value === '' ? state.settings.feePct : num(f.feePct.value)) / 100;
-    const q = Math.max(1, Math.round(num(f.qty.value)));
-    const payout = (num(f.price.value) * (1 - fee) - num(f.shipOut.value)) * q;
-    const unit = num(f.price.value) * (1 - fee) - num(f.shipOut.value) - (it.buyPrice + it.inboundCost);
-    $('#salePreview').innerHTML = `Profit/unit <b class="${signCls(unit)}">${fmt(unit)}</b> Total profit <b class="${signCls(unit * q)}">${fmt(unit * q)}</b> Payout <b>${fmt(payout)}</b>`;
+    const x = readSaleForm(it); const pr = saleProfit(it, x);
+    $('#salePreview').innerHTML = `Profit/unit <b class="${signCls(pr)}">${fmt(pr / x.qty)}</b> Total profit <b class="${signCls(pr)}">${fmt(pr)}</b> Payout <b>${fmt(salePayout(it, x))}</b>`;
   }
   saleForm.addEventListener('input', updateSalePreview);
   saleForm.addEventListener('submit', e => {
     e.preventDefault();
-    const f = saleForm.elements; const it = state.items.find(i => i.id === f.id.value); if (!it) return;
-    if (saleEdit) {
-      it.qtySold = Math.min(it.qty, Math.max(1, Math.round(num(f.qty.value))));
-      if (f.price.value !== saleShownPrice) it.soldPrice = num(f.price.value);
-      it.soldDate = f.date.value || it.soldDate || today();
-      it.feePct = f.feePct.value === '' ? null : num(f.feePct.value); it.shipOut = num(f.shipOut.value); it.payoutTo = f.payoutTo.value;
-      save(); render(); closeModals(); toast('Sale updated' + (it.inStore ? '. Publish to update the site.' : '')); return;
-    }
-    const c = calc(it); const q = Math.min(c.qtyLeft, Math.max(1, Math.round(num(f.qty.value)))); const price = num(f.price.value);
-    // weighted-average sold price across all units sold so far
-    it.soldPrice = c.qtySold > 0 ? (it.soldPrice * c.qtySold + price * q) / (c.qtySold + q) : price;
-    it.qtySold = c.qtySold + q; it.soldDate = f.date.value || today();
-    it.feePct = f.feePct.value === '' ? null : num(f.feePct.value); it.shipOut = num(f.shipOut.value); it.payoutTo = f.payoutTo.value;
-    const profit = (price * (1 - calc(it).fee) - it.shipOut - c.unitCost) * q;
-    save(); render(); closeModals(); toast(`Sale recorded: ${fmt(profit)} profit`);
-  });
-
-  $('#saleRemoveBtn').onclick = () => {
     const it = state.items.find(i => i.id === saleForm.elements.id.value); if (!it) return;
-    if (!confirm(`Remove the sale of ${it.qtySold} x "${it.name}"? The units go back to unsold.`)) return;
-    it.qtySold = 0; it.soldPrice = 0; it.soldDate = ''; it.payoutTo = '';
+    const c = calc(it); const x = readSaleForm(it); const ln = saleLineId ? it.sales.find(y => y.id === saleLineId) : null;
+    const room = c.qtyLeft + (ln ? ln.qty : 0);
+    if (x.qty > room) { toast(`Only ${room} unit${room === 1 ? '' : 's'} available for this sale`); return; }
+    if (ln) Object.assign(ln, x); else { if (!x.date) x.date = today(); it.sales.push(Object.assign({ id: uid() }, x)); }
+    deriveSold(it);
+    save(); render(); closeModals(); toast((ln ? 'Sale updated' : `Sale recorded: ${fmt(saleProfit(it, x))} profit`) + (ln && it.inStore ? '. Publish to update the site.' : ''));
+  });
+  $('#saleRemoveBtn').onclick = () => {
+    const it = state.items.find(i => i.id === saleForm.elements.id.value); const ln = it && it.sales.find(y => y.id === saleLineId); if (!ln) return;
+    if (!confirm(`Remove this sale of ${ln.qty} x "${it.name}"? Those units go back to unsold.`)) return;
+    it.sales = it.sales.filter(y => y !== ln); deriveSold(it);
     save(); render(); closeModals(); toast('Sale removed. Units are back in stock.' + (it.inStore ? ' Publish to update the site.' : ''));
   };
+  function openSalesList(it) {
+    const c = calc(it);
+    $('#salesListName').textContent = it.name;
+    $('#salesListMeta').textContent = `${c.qtySold} of ${it.qty} sold · ${fmt(c.realized)} profit so far`;
+    $('#salesListRows').innerHTML = it.sales.map(x => { const pr = saleProfit(it, x); return `<div class="sale-row" data-sale="${x.id}" role="button" tabindex="0"><div class="t"><b>${x.qty} × ${fmt(x.price)}</b><small>${x.date ? fmtDate(x.date) : 'no date'}</small></div><div class="p ${signCls(pr)}">${fmt(pr)}</div><span class="chev">›</span></div>`; }).join('');
+    $('#salesListRows').onclick = e => { const r = e.target.closest('[data-sale]'); if (r) openSale(it, r.dataset.sale); };
+    $('#salesListAdd').style.display = c.qtyLeft ? '' : 'none'; $('#salesListAdd').onclick = () => openSale(it);
+    openModal('salesListModal');
+  }
 
   // ---------- accounts ----------
   const acctModal = $('#acctModal'), acctForm = $('#acctForm');
@@ -1341,7 +1401,7 @@
     if (id) for (const it of state.items) {
       const c = calc(it);
       if (it.paidWith === id) rows.push({ date: it.purchaseDate, label: it.name, sub: `bought ${it.qty > 1 ? it.qty + ' × ' : ''}${fmt(c.unitCost)}`, amount: -c.spent });
-      if (it.payoutTo === id && c.qtySold > 0) rows.push({ date: it.soldDate, label: it.name, sub: `payout for ${c.qtySold} sold`, amount: c.payout });
+      for (const x of it.sales) if (x.payoutTo === id) rows.push({ date: x.date, label: it.name, sub: `payout for ${x.qty} sold`, amount: salePayout(it, x) });
     }
     rows.sort((x, y) => (y.date || '').localeCompare(x.date || ''));
     $('#adjList').innerHTML = rows.length ? `<div class="ledger"><h4>Activity</h4>${rows.map(r => `<div class="row"><div class="l">${esc(r.label)}<small>${fmtDate(r.date)} · ${esc(r.sub)}</small></div><div class="r ${signCls(r.amount)}">${r.amount >= 0 ? '+' : ''}${fmt(r.amount)}${r.adjId ? `<span class="del" data-adj="${r.adjId}" title="Remove">✕</span>` : ''}</div></div>`).join('')}</div>` : '';
@@ -1370,10 +1430,10 @@
   });
   $('#acctDeleteBtn').onclick = () => {
     const id = acctForm.elements.id.value; const a = state.accounts.find(x => x.id === id); if (!a) return;
-    const n = state.items.filter(i => i.paidWith === id || i.payoutTo === id).length;
+    const n = state.items.filter(i => i.paidWith === id || i.sales.some(x => x.payoutTo === id)).length;
     if (confirm(`Delete "${a.name}"?${n ? ` ${n} item${n === 1 ? '' : 's'} reference it; they will be kept but no longer tracked to a card.` : ''}`)) {
       state.accounts = state.accounts.filter(x => x.id !== id);
-      for (const it of state.items) { if (it.paidWith === id) it.paidWith = ''; if (it.payoutTo === id) it.payoutTo = ''; }
+      for (const it of state.items) { if (it.paidWith === id) it.paidWith = ''; for (const x of it.sales) if (x.payoutTo === id) x.payoutTo = ''; deriveSold(it); }
       save(); render(); closeModals(); toast('Card deleted');
     }
   };
@@ -1631,6 +1691,7 @@
       if (Array.isArray(s.deleteIds) && s.deleteIds.length) { const del = new Set(s.deleteIds); for (const it of state.items) if (del.has(it.id)) for (const p of it.photos) idb.del(p.id); state.items = state.items.filter(i => !del.has(i.id)); }
       const upd = Array.isArray(s.updateFields) ? s.updateFields : null;
       const byId = Object.fromEntries(state.items.map(i => [i.id, i])); for (const it of s.items.map(normalize)) { if (byId[it.id]) { if (upd) { for (const k of upd) if (k in it) byId[it.id][k] = it[k]; } else Object.assign(byId[it.id], it); } else state.items.push(it); }
+      state.items.forEach(syncSales);
       const aById = Object.fromEntries(state.accounts.map(a => [a.id, a])); for (const a of (s.accounts || []).map(normalizeAcct)) { if (aById[a.id]) Object.assign(aById[a.id], a); else state.accounts.push(a); }
     }
     if (s.photos) for (const id in s.photos) { try { await idb.put(id, b64ToBlob(s.photos[id])); } catch (e2) {} }
@@ -1726,14 +1787,14 @@
     const btn = e.target.closest('button[data-act]'); const tr = e.target.closest('[data-id]'); if (!tr) return;
     const it = state.items.find(i => i.id === tr.dataset.id); if (!it) return;
     if (btn?.dataset.act === 'sale') openSale(it);
-    else if (btn?.dataset.act === 'editsale') openSale(it, true);
+    else if (btn?.dataset.act === 'editsale') { if (it.sales.length === 1) openSale(it, it.sales[0].id); else openSalesList(it); }
     else if (btn?.dataset.act === 'store') {
       if (!it.inStore && !(it.storePrice || it.expectedPrice)) { openItem(it); $('#secStore').open = true; itemForm.elements.inStore.checked = true; updateSecHints(); toast('Set a store price, then Save'); setTimeout(() => itemForm.elements.storePrice.focus(), 80); return; }
       it.inStore = !it.inStore; save(); render(); toast(it.inStore ? 'Added to the store. Publish to update the site.' : 'Removed from the store. Publish to update the site.');
     }
     else openItem(it);
   };
-  $('#recentSales').addEventListener('click', e => { const r = e.target.closest('[data-id]'); const it = r && state.items.find(i => i.id === r.dataset.id); if (it) openSale(it, true); });
+  $('#recentSales').addEventListener('click', e => { const r = e.target.closest('[data-id]'); const it = r && state.items.find(i => i.id === r.dataset.id); if (it) openSale(it, r.dataset.sale); });
   $('#statusChips').addEventListener('click', e => { const b = e.target.closest('[data-fv]'); if (!b) return; $('#fStatus').value = b.dataset.fv; renderTable(); });
   $('#catChips').addEventListener('click', e => { const b = e.target.closest('[data-fv]'); if (!b) return; $('#fCategory').value = b.dataset.fv; renderTable(); });
   $('#fSort').addEventListener('change', e => { const [k, dir] = e.target.value.split(':'); sort = { k, dir }; renderTable(); });
