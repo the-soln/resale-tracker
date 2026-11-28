@@ -269,6 +269,7 @@
   .fchip { flex: none; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 14px; cursor: pointer; }
   .fchip small { color: var(--text-3); font-weight: 500; margin-left: 2px; }
   .fchip.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; } .fchip.on small { color: inherit; opacity: .75; }
+  .sale-row[data-id] { cursor: pointer; } .sale-row .chev { color: var(--text-3); font-size: 20px; margin-left: 8px; }
   .thumb.ph { display: flex; align-items: center; justify-content: center; color: var(--text-3); font-weight: 700; font-size: 18px; }
   details.sec { border: 1px solid var(--border); border-radius: 10px; margin-top: 10px; background: var(--bg); }
   details.sec > summary { list-style: none; cursor: pointer; padding: 14px; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
@@ -316,9 +317,10 @@
     .card .top { align-items: flex-start; gap: 10px; } .card .row-l { align-items: flex-start; }
     .card .top > .row-l { flex: 1; min-width: 0; } .card .top > .row-l > div { min-width: 0; } .card .name { overflow-wrap: anywhere; } .card .top > .badge { flex: none; }
     .card .nums div { font-size: 16px; font-weight: 600; } .card .nums small { font-size: 12px; font-weight: 400; }
-    .card .foot { margin-top: 12px; } .card .foot .actions { width: 100%; gap: 8px; } .card .foot .actions .btn { flex: 1; padding: 11px 6px; }
+    .card .foot { margin-top: 12px; } .card .foot .actions { width: 100%; gap: 8px; flex-wrap: wrap; } .card .foot .actions .btn { flex: 1 1 28%; padding: 11px 6px; }
     .dlg-actions { position: sticky; bottom: 0; background: var(--surface); margin: 16px -14px 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); z-index: 2; }
-    .dlg-actions .btn { padding: 12px 18px; font-size: 16px; }
+    .dlg-actions { flex-wrap: wrap; } .dlg-actions .right { margin-left: auto; }
+    .dlg-actions .btn { padding: 12px 16px; font-size: 16px; }
     .dialog .grid { align-items: end; }
     .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
   }
@@ -348,7 +350,7 @@
     <div class="hero-num" id="homeHero"></div>
     <div class="tiles" id="tiles"></div>
     <div class="panel attn"><h2>Needs attention</h2><div id="attn"></div></div>
-    <div class="panel"><h2>Recent sales <span>latest first</span></h2><div id="recentSales"></div></div>
+    <div class="panel"><h2>Recent sales <span>tap one to edit or remove it</span></h2><div id="recentSales"></div></div>
   </section>
 
   <section class="tabpane" data-tab="funds">
@@ -521,21 +523,21 @@
 <!-- Quick sale modal -->
 <div class="modal" id="saleModal">
   <form class="dialog" id="saleForm" style="max-width:460px">
-    <h3>Record sale <button type="button" class="x" data-close aria-label="Close">✕</button></h3>
+    <h3><span id="saleTitle">Record sale</span> <button type="button" class="x" data-close aria-label="Close">✕</button></h3>
     <input type="hidden" name="id">
     <div class="grid">
-      <div class="field full"><div id="saleItemName" style="font-weight:600"></div><div class="hint" id="saleItemMeta"></div></div>
-      <div class="field"><label>Units sold now</label><input name="qty" type="number" min="1" step="1" value="1" inputmode="numeric"></div>
-      <div class="field"><label>Sold price / unit</label><input name="price" type="number" min="0" step="any" required inputmode="decimal"></div>
+      <div class="field full"><div id="saleItemName" style="font-weight:600"></div><div class="hint" id="saleItemMeta"></div><div id="saleNote"></div></div>
+      <div class="field"><label id="saleQtyLabel">Units sold now</label><input name="qty" type="number" min="1" step="1" value="1" inputmode="numeric"></div>
+      <div class="field"><label id="salePriceLabel">Sold price / unit</label><input name="price" type="number" min="0" step="any" required inputmode="decimal"></div>
       <div class="field"><label>Sold date</label><input name="date" type="date"></div>
       <div class="field"><label>Platform fee %</label><input name="feePct" type="number" min="0" max="100" step="0.1" inputmode="decimal"></div>
       <div class="field"><label>Outbound shipping / unit</label><input name="shipOut" type="number" min="0" step="any" inputmode="decimal"></div>
       <div class="field"><label>Payout deposited to</label><select name="payoutTo"><option value="">— not tracked —</option></select></div>
     </div>
     <div class="preview" id="salePreview"></div>
-    <div class="dlg-actions"><span></span><div class="right">
+    <div class="dlg-actions"><button type="button" class="btn danger" id="saleRemoveBtn" style="display:none">Remove sale</button><div class="right">
       <button type="button" class="btn" data-close>Cancel</button>
-      <button type="submit" class="btn primary">Save sale</button>
+      <button type="submit" class="btn primary" id="saleSubmitBtn">Save sale</button>
     </div></div>
   </form>
 </div>
@@ -834,7 +836,7 @@
     $('#attn').innerHTML = rows.map((r, i) => `<div class="row" data-attn="${i}"><div class="ic ${r[1]}">${r[0]}</div><div class="t"><b>${esc(r[2])}</b><small>${esc(r[3])}</small></div><span class="go">›</span></div>`).join('');
     $$('#attn [data-attn]').forEach(el => el.onclick = () => rows[+el.dataset.attn][4]());
     const sales = state.items.filter(it => it.qtySold > 0).map(it => ({ it, c: calc(it) })).sort((a, b) => (b.it.soldDate || '').localeCompare(a.it.soldDate || '') || b.it.createdAt - a.it.createdAt).slice(0, 8);
-    $('#recentSales').innerHTML = sales.length ? sales.map(({ it, c }) => `<div class="sale-row"><div class="t"><b>${esc(it.name)}</b><small>${c.qtySold} sold${it.soldDate ? ' · ' + fmtDate(it.soldDate) : ''}${it.platform ? ' · ' + esc(it.platform) : ''}</small></div><div class="p ${signCls(c.realized)}">${fmt(c.realized)}</div></div>`).join('') : '<div class="hint" style="margin:0">No sales yet. Tap <b>Sold</b> when something goes.</div>';
+    $('#recentSales').innerHTML = sales.length ? sales.map(({ it, c }) => `<div class="sale-row" data-id="${it.id}" role="button" tabindex="0"><div class="t"><b>${esc(it.name)}</b><small>${c.qtySold} sold${it.soldDate ? ' · ' + fmtDate(it.soldDate) : ''}${it.platform ? ' · ' + esc(it.platform) : ''}</small></div><div class="p ${signCls(c.realized)}">${fmt(c.realized)}</div><span class="chev">›</span></div>`).join('') : '<div class="hint" style="margin:0">No sales yet. Tap <b>Sold</b> when something goes.</div>';
   }
   const fmt0 = n => { const c = state.settings.currency; return (n < -0.5 ? '−' : '') + c + Math.round(Math.abs(n)).toLocaleString(); };
   // ---------- sold: pick an item ----------
@@ -991,6 +993,7 @@
     }
     const meta = it => [it.category, it.platform ? 'on ' + it.platform : '', it.source ? 'from ' + it.source : ''].filter(Boolean).map(esc).join(' · ') + (it.inStore ? ' <span class="badge store">in store</span>' : '');
     const th = it => it.photos.length ? `<img class="thumb" data-photo="${it.photos[0].id}" alt="">` : `<div class="thumb ph">${esc((it.category || it.name || '?').trim().charAt(0).toUpperCase())}</div>`;
+    const saleBtn = (c, cls) => c.qtySold > 0 ? `<button type="button" class="btn ${cls}" data-act="editsale">Edit sale</button>` : '';
     const storeBtn = (it, c, cls) => c.qtyLeft ? `<button type="button" class="btn ${cls} ${it.inStore ? 'on' : ''}" data-act="store">${it.inStore ? '✓ On store' : 'Add to store'}</button>` : '';
     $('#rows').innerHTML = rows.map(({ it, c }) => `
       <tr data-id="${it.id}">
@@ -1004,7 +1007,7 @@
         <td class="num ${signCls(c.potential)}">${c.qtyLeft && it.expectedPrice ? fmt(c.potential) : '—'}</td>
         <td class="num ${signCls(c.realized)}">${c.qtySold ? fmt(c.realized) : '—'}</td>
         <td class="num">${pct(c.roi)}</td>
-        <td><div class="actions">${c.qtyLeft ? `<button type="button" class="btn sm" data-act="sale">Sold</button>` : ''}${storeBtn(it, c, 'sm')}<button type="button" class="btn sm" data-act="edit">Edit</button></div></td>
+        <td><div class="actions">${c.qtyLeft ? `<button type="button" class="btn sm" data-act="sale">Sold</button>` : ''}${saleBtn(c, 'sm')}${storeBtn(it, c, 'sm')}<button type="button" class="btn sm" data-act="edit">Edit</button></div></td>
       </tr>`).join('');
     $('#cards').innerHTML = rows.map(({ it, c }) => `
       <div class="card" data-id="${it.id}">
@@ -1014,7 +1017,7 @@
           ${c.qtySold ? `<div><small>Realized</small><span class="${signCls(c.realized)}">${fmt(c.realized)}</span></div>` : `<div><small>Expected</small>${it.expectedPrice ? fmt(it.expectedPrice) : '—'}</div>`}
           ${c.qtyLeft && it.expectedPrice ? `<div><small>Potential</small><span class="${signCls(c.potential)}">${fmt(c.potential)}</span></div>` : `<div><small>ROI</small>${pct(c.roi)}</div>`}
         </div>
-        <div class="foot"><div class="actions">${c.qtyLeft ? `<button type="button" class="btn primary" data-act="sale">Mark sold</button>` : ''}${storeBtn(it, c, '')}<button type="button" class="btn" data-act="edit">Edit</button></div></div>
+        <div class="foot"><div class="actions">${c.qtyLeft ? `<button type="button" class="btn primary" data-act="sale">Mark sold</button>` : ''}${saleBtn(c, '')}${storeBtn(it, c, '')}<button type="button" class="btn" data-act="edit">Edit</button></div></div>
       </div>`).join('');
     const t = rows.reduce((a, { c }) => (a.inv += c.invested, a.pot += c.potential, a.rea += c.realized, a.n += 1, a), { inv: 0, pot: 0, rea: 0, n: 0 });
     $('#foot').innerHTML = `<tr><td colspan="4">${t.n} item${t.n === 1 ? '' : 's'} shown</td><td class="num">${fmt(t.inv)}<div class="meta" style="font-weight:400">tied up</div></td><td></td><td></td><td class="num ${signCls(t.pot)}">${fmt(t.pot)}</td><td class="num ${signCls(t.rea)}">${fmt(t.rea)}</td><td></td><td></td></tr>`;
@@ -1258,18 +1261,27 @@
 
   // ---------- sale modal ----------
   const saleModal = $('#saleModal'), saleForm = $('#saleForm');
-  function openSale(it) {
+  let saleEdit = false, saleShownPrice = '';
+  function openSale(it, edit) {
     const c = calc(it); const f = saleForm.elements;
-    saleForm.reset();
-    f.id.value = it.id; f.qty.value = 1; f.qty.max = c.qtyLeft;
-    f.price.value = it.expectedPrice || ''; f.date.value = today();
+    saleForm.reset(); saleEdit = !!edit && c.qtySold > 0;
+    f.id.value = it.id;
+    if (saleEdit) { f.qty.value = c.qtySold; f.qty.max = it.qty; f.price.value = saleShownPrice = it.soldPrice ? String(+it.soldPrice.toFixed(2)) : ''; f.date.value = it.soldDate || ''; }
+    else { f.qty.value = 1; f.qty.max = c.qtyLeft; f.price.value = it.expectedPrice || ''; f.date.value = today(); }
+    $('#saleTitle').textContent = saleEdit ? 'Edit sale' : 'Record sale';
+    $('#saleQtyLabel').textContent = saleEdit ? 'Units sold (total)' : 'Units sold now';
+    $('#salePriceLabel').textContent = saleEdit && c.qtySold > 1 ? 'Sold price / unit (average)' : 'Sold price / unit';
+    $('#saleRemoveBtn').style.display = saleEdit ? '' : 'none';
+    $('#saleSubmitBtn').textContent = saleEdit ? 'Save' : 'Save sale';
+    $('#saleNote').innerHTML = !saleEdit && c.qtySold > 0 ? `<div class="hint">Already sold: ${c.qtySold} at ${fmt(it.soldPrice)} each. <button type="button" class="btn sm" id="saleFixBtn">Fix that sale</button></div>` : '';
+    const fix = $('#saleFixBtn'); if (fix) fix.onclick = () => openSale(it, true);
     f.feePct.value = it.feePct == null ? '' : it.feePct; f.feePct.placeholder = `default ${state.settings.feePct}%`;
     f.shipOut.value = it.shipOut || '';
     const lastPayout = it.payoutTo || state.items.slice().sort((a, b) => b.createdAt - a.createdAt).find(i => i.payoutTo)?.payoutTo || '';
     acctOptions(f.payoutTo, lastPayout);
     $('#saleItemName').textContent = it.name;
-    $('#saleItemMeta').textContent = `${c.qtyLeft} unit${c.qtyLeft === 1 ? '' : 's'} left · cost ${fmt(c.unitCost)}/unit`;
-    updateSalePreview(); if (modalStack[modalStack.length - 1] === 'soldPickModal') swapModal('soldPickModal', 'saleModal'); else openModal('saleModal');
+    $('#saleItemMeta').textContent = saleEdit ? `${it.qty} bought · cost ${fmt(c.unitCost)}/unit` : `${c.qtyLeft} unit${c.qtyLeft === 1 ? '' : 's'} left · cost ${fmt(c.unitCost)}/unit`;
+    updateSalePreview(); if (modalStack[modalStack.length - 1] === 'saleModal') { /* already open: switched between record and edit */ } else if (modalStack[modalStack.length - 1] === 'soldPickModal') swapModal('soldPickModal', 'saleModal'); else openModal('saleModal');
     setTimeout(() => f.price.select(), 50);
   }
   function updateSalePreview() {
@@ -1284,6 +1296,13 @@
   saleForm.addEventListener('submit', e => {
     e.preventDefault();
     const f = saleForm.elements; const it = state.items.find(i => i.id === f.id.value); if (!it) return;
+    if (saleEdit) {
+      it.qtySold = Math.min(it.qty, Math.max(1, Math.round(num(f.qty.value))));
+      if (f.price.value !== saleShownPrice) it.soldPrice = num(f.price.value);
+      it.soldDate = f.date.value || it.soldDate || today();
+      it.feePct = f.feePct.value === '' ? null : num(f.feePct.value); it.shipOut = num(f.shipOut.value); it.payoutTo = f.payoutTo.value;
+      save(); render(); closeModals(); toast('Sale updated' + (it.inStore ? '. Publish to update the site.' : '')); return;
+    }
     const c = calc(it); const q = Math.min(c.qtyLeft, Math.max(1, Math.round(num(f.qty.value)))); const price = num(f.price.value);
     // weighted-average sold price across all units sold so far
     it.soldPrice = c.qtySold > 0 ? (it.soldPrice * c.qtySold + price * q) / (c.qtySold + q) : price;
@@ -1292,6 +1311,13 @@
     const profit = (price * (1 - calc(it).fee) - it.shipOut - c.unitCost) * q;
     save(); render(); closeModals(); toast(`Sale recorded: ${fmt(profit)} profit`);
   });
+
+  $('#saleRemoveBtn').onclick = () => {
+    const it = state.items.find(i => i.id === saleForm.elements.id.value); if (!it) return;
+    if (!confirm(`Remove the sale of ${it.qtySold} x "${it.name}"? The units go back to unsold.`)) return;
+    it.qtySold = 0; it.soldPrice = 0; it.soldDate = ''; it.payoutTo = '';
+    save(); render(); closeModals(); toast('Sale removed. Units are back in stock.' + (it.inStore ? ' Publish to update the site.' : ''));
+  };
 
   // ---------- accounts ----------
   const acctModal = $('#acctModal'), acctForm = $('#acctForm');
@@ -1700,12 +1726,14 @@
     const btn = e.target.closest('button[data-act]'); const tr = e.target.closest('[data-id]'); if (!tr) return;
     const it = state.items.find(i => i.id === tr.dataset.id); if (!it) return;
     if (btn?.dataset.act === 'sale') openSale(it);
+    else if (btn?.dataset.act === 'editsale') openSale(it, true);
     else if (btn?.dataset.act === 'store') {
       if (!it.inStore && !(it.storePrice || it.expectedPrice)) { openItem(it); $('#secStore').open = true; itemForm.elements.inStore.checked = true; updateSecHints(); toast('Set a store price, then Save'); setTimeout(() => itemForm.elements.storePrice.focus(), 80); return; }
       it.inStore = !it.inStore; save(); render(); toast(it.inStore ? 'Added to the store. Publish to update the site.' : 'Removed from the store. Publish to update the site.');
     }
     else openItem(it);
   };
+  $('#recentSales').addEventListener('click', e => { const r = e.target.closest('[data-id]'); const it = r && state.items.find(i => i.id === r.dataset.id); if (it) openSale(it, true); });
   $('#statusChips').addEventListener('click', e => { const b = e.target.closest('[data-fv]'); if (!b) return; $('#fStatus').value = b.dataset.fv; renderTable(); });
   $('#catChips').addEventListener('click', e => { const b = e.target.closest('[data-fv]'); if (!b) return; $('#fCategory').value = b.dataset.fv; renderTable(); });
   $('#fSort').addEventListener('change', e => { const [k, dir] = e.target.value.split(':'); sort = { k, dir }; renderTable(); });
