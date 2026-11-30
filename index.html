@@ -71,7 +71,7 @@
 
   .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
   .panel h2 { font-size: 14px; margin: 0 0 10px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .panel h2 span { color: var(--text-3); font-weight: 400; margin-left: 6px; }
+  .panel h2 span { color: var(--text-3); font-weight: 400; margin-left: 6px; font-size: 13px; }
   .panel h2 .btn { margin-left: auto; }
 
   .chart-wrap { position: relative; }
@@ -274,6 +274,31 @@
   .sline.head { font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 4px; }
   .sline input { min-width: 0; padding-left: 8px !important; padding-right: 6px !important; }
   .sline .x { border: 0; background: var(--surface-2); color: var(--text-2); width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-size: 14px; }
+  .hero-num .mnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; position: relative; z-index: 1; }
+  .hero-num .mnav button { width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.1); color: #fff; font-size: 24px; line-height: 1; cursor: pointer; padding: 0 0 3px; }
+  .hero-num .mnav button:disabled { opacity: .25; cursor: default; }
+  .hero-num .mlbl { text-align: center; } .hero-num .mlbl small { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #d2c6b3; } .hero-num .mlbl b { font-family: var(--head); font-size: 21px; letter-spacing: .02em; }
+  .hero-num .big { margin-bottom: 2px; position: relative; }
+  .hero-num .cmp { font-size: 13px; color: #d2c6b3; margin-bottom: 12px; position: relative; } .hero-num .cmp.up { color: #9fe0a3; } .hero-num .cmp.down { color: #ffb4a8; }
+  .hero-num .mini .v small { font-weight: 400; font-size: 12px; color: #d2c6b3; }
+  .hero-num .back { margin-top: 10px; width: 100%; border: 1px solid rgba(255,255,255,.2); background: transparent; color: #fff; border-radius: 10px; padding: 10px; cursor: pointer; position: relative; font-weight: 600; }
+  #monthList { margin-top: 10px; }
+  .mrow { display: flex; align-items: center; gap: 10px; padding: 10px; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .mrow:last-child { border-bottom: 0; } .mrow .t { flex: 1; min-width: 0; } .mrow .t b { display: block; font-size: 15px; } .mrow .t small { color: var(--text-3); font-size: 13px; }
+  .mrow .p { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mrow.on { background: var(--accent); border-radius: 10px; border-bottom-color: transparent; } .mrow.on .t b, .mrow.on .t small, .mrow.on .p { color: var(--accent-ink); }
+  .mrow.warn .t b { color: var(--warn-fg); } .mrow.on.warn .t b { color: var(--accent-ink); }
+  .mrow.total { cursor: default; border-top: 2px solid var(--border); }
+  .age-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .age { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px; min-width: 0; }
+  .age .l { font-size: 12px; color: var(--text-2); white-space: nowrap; } .age .v { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; } .age .s { font-size: 12px; color: var(--text-3); }
+  .age.old { background: var(--warn-bg); border-color: transparent; } .age.old .l, .age.old .s { color: var(--warn-fg); }
+  .sale-row[data-open] { cursor: pointer; }
+  .cprow { padding: 9px 0; border-bottom: 1px solid var(--border); } .cprow:last-child { border-bottom: 0; }
+  .cprow .top { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; } .cprow .top span { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cprow .track { height: 8px; background: var(--surface-2); border-radius: 4px; margin: 6px 0 4px; overflow: hidden; } .cprow .track i { display: block; height: 100%; background: var(--pos); border-radius: 4px; } .cprow .track i.neg { background: var(--neg); }
+  .cprow small { color: var(--text-3); font-size: 13px; }
+  .bar { opacity: .4; } .bar.sel { opacity: 1; }
   .thumb.ph { display: flex; align-items: center; justify-content: center; color: var(--text-3); font-weight: 700; font-size: 18px; }
   details.sec { border: 1px solid var(--border); border-radius: 10px; margin-top: 10px; background: var(--bg); }
   details.sec > summary { list-style: none; cursor: pointer; padding: 14px; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
@@ -352,9 +377,16 @@
       <button type="button" class="dark" id="publishQuickBtn"><span class="i">🚀</span>Publish<span class="dot" id="publishDot" hidden></span></button>
     </div>
     <div class="hero-num" id="homeHero"></div>
+    <div class="panel">
+      <h2>Profit by month <span>tap a month to open it</span></h2>
+      <div class="chart-wrap" id="chart"><div class="tip" id="chartTip"></div></div>
+      <div id="monthList"></div>
+    </div>
+    <div class="panel"><h2 id="salesTitle">Sales</h2><div id="recentSales"></div></div>
     <div class="tiles" id="tiles"></div>
     <div class="panel attn"><h2>Needs attention</h2><div id="attn"></div></div>
-    <div class="panel"><h2>Recent sales <span>tap one to edit or remove it</span></h2><div id="recentSales"></div></div>
+    <div class="panel"><h2>Stock age <span id="ageSub"></span></h2><div class="age-row" id="ageBuckets"></div><div id="ageList"></div></div>
+    <div class="panel"><h2>Profit by category <span>all time</span></h2><div id="catProfit"></div></div>
   </section>
 
   <section class="tabpane" data-tab="funds">
@@ -374,12 +406,6 @@
   </div>
   </section>
 
-  <section class="tabpane" data-tab="home">
-  <div class="panel">
-    <h2>Realized profit by month <span>after fees and shipping, last 12 months</span></h2>
-    <div class="chart-wrap" id="chart"><div class="tip" id="chartTip"></div></div>
-  </div>
-  </section>
 
   <section class="tabpane" data-tab="items">
   <div class="panel">
@@ -490,7 +516,7 @@
       <div class="field full">
         <div id="saleLines"></div>
         <button type="button" class="btn sm" id="saleLineAdd">+ Add a sale</button>
-        <div class="hint">One line per sale. To set the fee, shipping or payout account for a sale, tap it under Recent sales on the Home tab.</div>
+        <div class="hint">One line per sale. To set the fee or shipping for a sale, tap it on the Home tab.</div>
       </div>
     </details>
     <details class="sec" id="secCost"><summary><span>Purchase details</span><small id="secCostHint"></small></summary>
@@ -498,7 +524,7 @@
         <div class="field"><label>Bought from</label><input name="source" list="srcList" placeholder="Home Depot, Lowe's…"></div>
         <div class="field"><label>Purchase date</label><input name="purchaseDate" type="date"></div>
         <div class="field"><label>Tax + extras / unit</label><input name="inboundCost" type="number" min="0" step="any" placeholder="0.00" inputmode="decimal"></div>
-        <div class="field"><label>Paid with</label><select name="paidWith"><option value="">— not tracked —</option></select></div>
+        <div class="field" hidden><label>Paid with</label><select name="paidWith"><option value="">— not tracked —</option></select></div>
       </div>
     </details>
     <details class="sec" id="secSell"><summary><span>Selling fees</span><small id="secSellHint"></small></summary>
@@ -535,7 +561,7 @@
       <div class="field"><label>Sold date</label><input name="date" type="date"></div>
       <div class="field"><label>Platform fee %</label><input name="feePct" type="number" min="0" max="100" step="0.1" inputmode="decimal"></div>
       <div class="field"><label>Outbound shipping / unit</label><input name="shipOut" type="number" min="0" step="any" inputmode="decimal"></div>
-      <div class="field"><label>Payout deposited to</label><select name="payoutTo"><option value="">— not tracked —</option></select></div>
+      <div class="field" hidden><label>Payout deposited to</label><select name="payoutTo"><option value="">— not tracked —</option></select></div>
     </div>
     <div class="preview" id="salePreview"></div>
     <div class="dlg-actions"><button type="button" class="btn danger" id="saleRemoveBtn" style="display:none">Remove sale</button><div class="right">
@@ -656,7 +682,7 @@
       <div class="field full"><label>From a file (PDF invoice or packing slip, CSV, or text)</label><input type="file" id="importFile" accept=".pdf,.csv,.txt,.tsv,text/csv,text/plain,application/pdf"></div>
       <div class="field full"><label>Or paste lines: <span style="color:var(--text-3)">name, cost, qty, expected price</span> (one item per line, tabs or commas). A header row like "Item, Qty, Price" is understood.</label><textarea id="importText" style="min-height:110px" placeholder="Nike Dunk Low size 10, 65, 1, 130&#10;Funko Pop lot, 3, 12, 12"></textarea></div>
       <div class="field"><label>Purchase date (all items)</label><input type="date" id="importDate"></div>
-      <div class="field"><label>Paid with (all items)</label><select id="importPaidWith"><option value="">— not tracked —</option></select></div>
+      <div class="field" hidden><label>Paid with (all items)</label><select id="importPaidWith"><option value="">— not tracked —</option></select></div>
       <div class="field"><label>Bought from (all items)</label><input id="importSource" list="srcList" placeholder="Wholesale Co, Goodwill…"></div>
       <div class="field"><label>Category (if not in the file)</label><input id="importCategory" list="catList"></div>
       <div class="field"><label>Sales tax % to add as extra cost</label><input id="importTax" type="number" min="0" max="30" step="any" inputmode="decimal" placeholder="e.g. 6 for PA"></div>
@@ -844,7 +870,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
   // ---------- tabs ----------
-  const TABS = [['home', 'Home', '🏠'], ['items', 'Items', '📦'], ['store', 'Store', '🛒'], ['funds', 'Funds', '💳']];
+  const TABS = [['home', 'Home', '🏠'], ['items', 'Items', '📦'], ['store', 'Store', '🛒']];
   let tab = (() => { try { return localStorage.getItem('rt.tab') || 'home'; } catch (e) { return 'home'; } })();
   function setTab(t) { tab = TABS.some(x => x[0] === t) ? t : 'home'; try { localStorage.setItem('rt.tab', tab); } catch (e) {} $$('.tabpane').forEach(p => p.hidden = p.dataset.tab !== tab); renderTabs(); if (tab === 'home') renderChart(); }
   function renderTabs() {
@@ -864,11 +890,27 @@
     return JSON.stringify([rows, st.name, st.tagline, st.about, st.policies, st.location, st.theme, st.mode, st.email, st.phone, st.instagram, st.bannerId]);
   }
   const storeDirty = () => !!state.settings.store.ghToken && state.settings.store.publishedSig !== storeSig();
+  let homeMonth = '';   // '' = the current month, 'undated' = sales with no date
+  const ymOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const curYm = () => ymOf(new Date());
+  const shiftYm = (ym, n) => { const [y, m] = ym.split('-'); return ymOf(new Date(+y, +m - 1 + n, 1)); };
+  const monthName = (ym, short) => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString(undefined, short ? { month: 'long' } : { month: 'long', year: 'numeric' }); };
+  const ageDays = it => { const d = it.purchaseDate ? new Date(it.purchaseDate + 'T12:00:00') : new Date(it.createdAt); return Math.max(0, Math.floor((Date.now() - d) / 864e5)); };
+  function monthStats() {
+    const m = {};
+    for (const it of state.items) for (const x of it.sales) { const k = x.date ? x.date.slice(0, 7) : 'undated'; const o = m[k] || (m[k] = { profit: 0, revenue: 0, units: 0, n: 0, lines: [] }); o.profit += saleProfit(it, x); o.revenue += x.price * x.qty; o.units += x.qty; o.n++; o.lines.push({ it, x }); }
+    return m;
+  }
+  function selectMonth(ym) { homeMonth = ym === curYm() ? '' : ym; renderHome(); renderChart(); }
   function renderHome() {
-    const t = { realized: 0, potential: 0, invested: 0, unitsLeft: 0, unitsSold: 0, month: 0, monthUnits: 0, revenue: 0 };
-    const ym = new Date().toISOString().slice(0, 7);
-    for (const it of state.items) { const c = calc(it); t.realized += c.realized; t.potential += c.potential; t.invested += c.invested; t.unitsLeft += c.qtyLeft; t.unitsSold += c.qtySold; t.revenue += c.revenue; for (const x of it.sales) if (x.date && x.date.slice(0, 7) === ym) { t.month += saleProfit(it, x); t.monthUnits += x.qty; } }
-    $('#homeHero').innerHTML = `<div class="lbl">Realized profit, all time</div><div class="big">${fmt(t.realized)}</div><div class="row"><div class="mini"><div class="l">This month</div><div class="v">${fmt0(t.month)}</div></div><div class="mini"><div class="l">Still to make</div><div class="v">${fmt0(t.potential)}</div></div><div class="mini"><div class="l">Tied up</div><div class="v">${fmt0(t.invested)}</div></div></div>`;
+    const ms = monthStats(); const cur = curYm(); const sel = homeMonth || cur; const und = sel === 'undated';
+    const S = ms[sel] || { profit: 0, revenue: 0, units: 0, n: 0, lines: [] };
+    const keys = Object.keys(ms).filter(k => k !== 'undated').sort(); const first = keys[0] || cur;
+    const prev = und ? '' : shiftYm(sel, -1); const P = ms[prev]; const diff = P ? S.profit - P.profit : 0; const pm = prev ? monthName(prev, true) : '';
+    const cmp = und ? 'Left out of the monthly numbers until each one has a date' : !P ? `No sales in ${pm} to compare with` : Math.abs(diff) < 0.005 ? `Same as ${pm}` : `${diff > 0 ? '▲' : '▼'} ${fmt0(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${pm}`;
+    $('#homeHero').innerHTML = `<div class="mnav"><button type="button" data-mnav="-1" aria-label="Previous month" ${und || sel <= first ? 'disabled' : ''}>‹</button><div class="mlbl"><small>${und ? 'Needs dates' : sel === cur ? 'This month' : 'Month'}</small><b>${und ? 'Sales with no date' : monthName(sel)}</b></div><button type="button" data-mnav="1" aria-label="Next month" ${und || sel >= cur ? 'disabled' : ''}>›</button></div>
+      <div class="lbl">Profit</div><div class="big">${fmt(S.profit)}</div><div class="cmp ${!und && P && diff > 0.005 ? 'up' : !und && P && diff < -0.005 ? 'down' : ''}">${cmp}</div>
+      <div class="row"><div class="mini"><div class="l">Sales</div><div class="v">${S.n}<small> · ${S.units} unit${S.units === 1 ? '' : 's'}</small></div></div><div class="mini"><div class="l">Money in</div><div class="v">${fmt0(S.revenue)}</div></div><div class="mini"><div class="l">Margin</div><div class="v">${pct(S.revenue > 0 ? S.profit / S.revenue : null)}</div></div></div>${sel !== cur ? `<button type="button" class="back" data-mnav="now">Back to this month</button>` : ''}`;
     const rows = [];
     const dirty = storeDirty(); $('#publishDot').hidden = !dirty;
     if (!state.settings.store.ghToken) rows.push(['🛒', 'warn', 'Store not connected', 'Add your GitHub token in Store settings to publish', () => { setTab('store'); openStoreSettings(); }]);
@@ -880,10 +922,31 @@
     if (noPrice) rows.push(['🏷️', '', `${noPrice} item${noPrice === 1 ? '' : 's'} with no expected price`, 'Profit can\'t be estimated for them', () => { setTab('items'); $('#q').value = ''; $('#fStatus').value = 'unsold'; renderTable(); }]);
     const notInStore = state.items.filter(it => calc(it).qtyLeft > 0 && !it.inStore).length;
     if (notInStore) rows.push(['🛍️', '', `${notInStore} in-stock item${notInStore === 1 ? '' : 's'} not listed on the store`, 'Tap "Add to store" on each one', () => { setTab('items'); $('#fStatus').value = 'nostore'; renderTable(); }]);
+    if (ms.undated) rows.push(['📅', 'warn', `${ms.undated.n} sale${ms.undated.n === 1 ? '' : 's'} with no date`, 'Add dates so they count in the right month', () => { selectMonth('undated'); $('#salesTitle').scrollIntoView({ block: 'start' }); window.scrollBy(0, -80); }]);
+    const stale = state.items.filter(it => calc(it).qtyLeft > 0 && ageDays(it) > 90).length;
+    if (stale) rows.push(['⏳', 'warn', `${stale} item${stale === 1 ? '' : 's'} unsold for over 90 days`, 'Worth a markdown or a bundle deal', () => { $('#ageBuckets').scrollIntoView({ block: 'center' }); }]);
     $('#attn').innerHTML = rows.map((r, i) => `<div class="row" data-attn="${i}"><div class="ic ${r[1]}">${r[0]}</div><div class="t"><b>${esc(r[2])}</b><small>${esc(r[3])}</small></div><span class="go">›</span></div>`).join('');
     $$('#attn [data-attn]').forEach(el => el.onclick = () => rows[+el.dataset.attn][4]());
-    const sales = state.items.flatMap(it => it.sales.map(x => ({ it, x }))).sort((a, b) => (b.x.date || '').localeCompare(a.x.date || '') || b.it.createdAt - a.it.createdAt).slice(0, 10);
-    $('#recentSales').innerHTML = sales.length ? sales.map(({ it, x }) => { const pr = saleProfit(it, x); return `<div class="sale-row" data-id="${it.id}" data-sale="${x.id}" role="button" tabindex="0"><div class="t"><b>${esc(it.name)}</b><small>${x.qty} × ${fmt(x.price)}${x.date ? ' · ' + fmtDate(x.date) : ''}${it.platform ? ' · ' + esc(it.platform) : ''}</small></div><div class="p ${signCls(pr)}">${fmt(pr)}</div><span class="chev">›</span></div>`; }).join('') : '<div class="hint" style="margin:0">No sales yet. Tap <b>Sold</b> when something goes.</div>';
+    // sales in the open month
+    const lines = S.lines.slice().sort((a, b) => (b.x.date || '').localeCompare(a.x.date || '') || b.it.createdAt - a.it.createdAt);
+    $('#salesTitle').innerHTML = `${und ? 'Sales with no date' : 'Sales in ' + monthName(sel, true)} <span>tap one to edit or remove it</span>`;
+    $('#recentSales').innerHTML = lines.length ? lines.map(({ it, x }) => { const pr = saleProfit(it, x); return `<div class="sale-row" data-id="${it.id}" data-sale="${x.id}" role="button" tabindex="0"><div class="t"><b>${esc(it.name)}</b><small>${x.qty} × ${fmt(x.price)}${x.date ? ' · ' + fmtDate(x.date) : ''}${it.platform ? ' · ' + esc(it.platform) : ''}</small></div><div class="p ${signCls(pr)}">${fmt(pr)}</div><span class="chev">›</span></div>`; }).join('') : `<div class="hint" style="margin:0">${state.items.some(i => i.sales.length) ? 'No sales logged in this month.' : 'No sales yet. Tap <b>Sold</b> when something goes.'}</div>`;
+    // month by month
+    const tot = keys.reduce((a, k) => (a.profit += ms[k].profit, a.revenue += ms[k].revenue, a.units += ms[k].units, a), { profit: 0, revenue: 0, units: 0 });
+    const mrow = (k, name, o, cls) => `<div class="mrow ${cls || ''} ${k && k === sel ? 'on' : ''}" ${k ? `data-ym="${k}" role="button" tabindex="0"` : ''}><div class="t"><b>${name}</b><small>${o.units} unit${o.units === 1 ? '' : 's'} · ${fmt0(o.revenue)} in</small></div><div class="p ${signCls(o.profit)}">${fmt(o.profit)}</div></div>`;
+    $('#monthList').innerHTML = keys.slice().reverse().map(k => mrow(k, monthName(k), ms[k])).join('') + (ms.undated ? mrow('undated', 'No date yet', ms.undated, 'warn') : '') + (keys.length > 1 ? mrow('', 'All dated sales', tot, 'total') : '');
+    // stock age
+    const unsold = state.items.map(it => ({ it, c: calc(it) })).filter(r => r.c.qtyLeft > 0).map(r => ({ it: r.it, c: r.c, d: ageDays(r.it) }));
+    const B = [['0–30 days', 0, 30], ['31–60', 31, 60], ['61–90', 61, 90], ['Over 90', 91, 1e9]].map(([l, lo, hi]) => { const g = unsold.filter(r => r.d >= lo && r.d <= hi); return { l, n: g.length, cash: g.reduce((a, r) => a + r.c.invested, 0), old: lo > 90 }; });
+    $('#ageBuckets').innerHTML = B.map(b => `<div class="age ${b.old && b.n ? 'old' : ''}"><div class="l">${b.l}</div><div class="v">${fmt0(b.cash)}</div><div class="s">${b.n} item${b.n === 1 ? '' : 's'}</div></div>`).join('');
+    const dts = state.items.flatMap(it => it.purchaseDate ? it.sales.filter(x => x.date).map(x => Math.max(0, Math.round((new Date(x.date) - new Date(it.purchaseDate)) / 864e5))) : []).sort((a, b) => a - b);
+    $('#ageSub').textContent = dts.length ? `a typical sale takes ${dts[Math.floor(dts.length / 2)]} days` : 'cash sitting in unsold stock';
+    const oldest = unsold.slice().sort((a, b) => b.d - a.d).slice(0, 5);
+    $('#ageList').innerHTML = oldest.length ? `<div class="hint" style="margin:12px 0 2px">Oldest unsold, tap to open</div>` + oldest.map(r => `<div class="sale-row" data-open="${r.it.id}" role="button" tabindex="0"><div class="t"><b>${esc(r.it.name)}</b><small>${r.d} day${r.d === 1 ? '' : 's'} · ${r.c.qtyLeft} left · ${fmt0(r.c.invested)} tied up</small></div><span class="chev">›</span></div>`).join('') : '<div class="hint">Nothing unsold right now.</div>';
+    // profit by category
+    const cp = {}; for (const it of state.items) for (const x of it.sales) { const k = it.category || 'Uncategorized'; const o = cp[k] || (cp[k] = { profit: 0, revenue: 0, units: 0 }); o.profit += saleProfit(it, x); o.revenue += x.price * x.qty; o.units += x.qty; }
+    const cl = Object.entries(cp).sort((a, b) => b[1].profit - a[1].profit).slice(0, 8); const cmax = Math.max(1, ...cl.map(e => Math.abs(e[1].profit)));
+    $('#catProfit').innerHTML = cl.length ? cl.map(([k, o]) => `<div class="cprow"><div class="top"><b>${esc(k)}</b><span class="${signCls(o.profit)}">${fmt(o.profit)}</span></div><div class="track"><i class="${o.profit < 0 ? 'neg' : ''}" style="width:${Math.max(2, Math.abs(o.profit) / cmax * 100).toFixed(1)}%"></i></div><small>${o.units} sold · ${pct(o.revenue > 0 ? o.profit / o.revenue : null)} margin</small></div>`).join('') : '<div class="hint" style="margin:0">Shows up after your first sale.</div>';
   }
   const fmt0 = n => { const c = state.settings.currency; return (n < -0.5 ? '−' : '') + c + Math.round(Math.abs(n)).toLocaleString(); };
   // ---------- sold: pick an item ----------
@@ -908,15 +971,12 @@
     }
     const roi = t.costSold > 0 ? t.realized / t.costSold : null;
     const potRoi = t.invested > 0 ? t.potential / t.invested : null;
-    const bal = acctBalances(); const funds = Object.values(bal).filter(b => b.a.kind !== 'payout').reduce((s, b) => s + b.available, 0);
     const tiles = [
       ['Cash tied up', fmt(t.invested), `${t.itemsLeft} item${t.itemsLeft === 1 ? '' : 's'} · ${t.unitsLeft} unit${t.unitsLeft === 1 ? '' : 's'} unsold`],
-      ['Potential profit', fmt(t.potential), `on unsold at expected price · ${pct(potRoi)} ROI`, signCls(t.potential)],
-      ['Realized profit', fmt(t.realized), `${t.unitsSold} unit${t.unitsSold === 1 ? '' : 's'} sold · ${pct(roi)} ROI`, signCls(t.realized)],
-      ['Revenue', fmt(t.revenue), `cost of goods sold ${fmt(t.costSold)}`],
-      ['If everything sells', fmt(t.realized + t.potential), 'realized + potential', signCls(t.realized + t.potential)],
+      ['Still to make', fmt(t.potential), `if the rest sells at asking · ${pct(potRoi)} ROI`, signCls(t.potential)],
+      ['All-time profit', fmt(t.realized), `${t.unitsSold} unit${t.unitsSold === 1 ? '' : 's'} sold · ${pct(roi)} ROI`, signCls(t.realized)],
+      ['All-time sales', fmt(t.revenue), `goods cost ${fmt(t.costSold)}`],
     ];
-    if (state.accounts.length) tiles.splice(1, 0, ['Funds available', fmt(funds), `across ${state.accounts.filter(a => a.kind !== 'payout').length} card${state.accounts.length === 1 ? '' : 's'} to buy with`, signCls(funds)]);
     $('#tiles').innerHTML = tiles.map(([l, v, s, cls]) => `<div class="tile"><div class="lbl">${l}</div><div class="val ${cls || ''}">${v}</div><div class="sub">${s}</div></div>`).join('');
   }
 
@@ -933,7 +993,7 @@
   }
 
   function renderChart() {
-    const months = [];
+    const months = []; const selYm = homeMonth || curYm();
     const now = new Date();
     for (let i = 11; i >= 0; i--) {
       const m = new Date(now.getFullYear(), now.getMonth() - i, 1);
@@ -962,8 +1022,8 @@
       if (Math.abs(m.v) > 0.005) {
         const r = Math.min(4, h);
         s += m.v >= 0
-          ? `<path class="bar pos" data-i="${i}" d="M${x},${y0} V${y1 + r} a${r},${r} 0 0 1 ${r},-${r} h${barW - 2 * r} a${r},${r} 0 0 1 ${r},${r} V${y0} Z"/>`
-          : `<path class="bar neg" data-i="${i}" d="M${x},${y0} V${y1 - r} a${r},${r} 0 0 0 ${r},${r} h${barW - 2 * r} a${r},${r} 0 0 0 ${r},-${r} V${y0} Z"/>`;
+          ? `<path class="bar pos${m.key === selYm ? ' sel' : ''}" data-i="${i}" d="M${x},${y0} V${y1 + r} a${r},${r} 0 0 1 ${r},-${r} h${barW - 2 * r} a${r},${r} 0 0 1 ${r},${r} V${y0} Z"/>`
+          : `<path class="bar neg${m.key === selYm ? ' sel' : ''}" data-i="${i}" d="M${x},${y0} V${y1 - r} a${r},${r} 0 0 0 ${r},${r} h${barW - 2 * r} a${r},${r} 0 0 0 ${r},-${r} V${y0} Z"/>`;
       }
       if (W >= 600 || i % 2 === 1) s += `<text class="axis-txt" x="${cx}" y="${H - 8}" text-anchor="middle">${m.label}</text>`;
     });
@@ -976,7 +1036,7 @@
       tip.textContent = `${m.label} ${m.yr}: ${fmt(m.v)} · ${m.n} unit${m.n === 1 ? '' : 's'}`;
       tip.style.display = 'block'; tip.style.left = (e.clientX - r.left) + 'px'; tip.style.top = (e.clientY - r.top - 8) + 'px';
     };
-    svg.addEventListener('mousemove', show); svg.addEventListener('click', show);
+    svg.addEventListener('mousemove', show); svg.addEventListener('click', e => { const el = e.target.closest('[data-i]'); if (el) selectMonth(months[+el.dataset.i].key); });
     svg.addEventListener('mouseleave', () => tip.style.display = 'none');
   }
   function niceCeil(v) { const p = Math.pow(10, Math.floor(Math.log10(v))); const f = v / p; const n = f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10; return n * p; }
@@ -1107,7 +1167,7 @@
     $('#lookupStatus').textContent = '';
     const f = itemForm.elements;
     const lastAcct = state.items.slice().sort((a, b) => b.createdAt - a.createdAt).find(i => i.paidWith)?.paidWith || '';
-    const src = it || Object.assign({ purchaseDate: today(), qty: 1, qtySold: 0, feePct: null, paidWith: lastAcct }, prefill || {});
+    const src = it || Object.assign({ purchaseDate: today(), qty: 1, qtySold: 0, feePct: null, paidWith: '' }, prefill || {});
     acctOptions(f.paidWith, src.paidWith, a => a.kind !== 'payout');
     f.condition.value = src.condition || '';
     for (const el of f) {
@@ -1164,7 +1224,7 @@
       c.qtySold ? `Realized (${c.qtySold} sold) <b class="${signCls(c.realized)}">${fmt(c.realized)}</b>` : '',
       `Fee <b>${(c.fee * 100).toFixed(1)}%</b>`
     ];
-    if (it.paidWith) {
+    if (false) { // funds feature retired
       const bal = acctBalances()[it.paidWith];
       if (bal) { const existing = state.items.find(i => i.id === it.id); const prev = existing && existing.paidWith === it.paidWith ? calc(existing).spent : 0; const after = bal.available + prev - c.spent; parts.push(`${esc(bal.a.name)} after this <b class="${signCls(after)}">${fmt(after)}</b>`); }
     }
@@ -1334,7 +1394,7 @@
     $('#saleSubmitBtn').textContent = ln ? 'Save' : 'Save sale';
     $('#saleNote').innerHTML = !ln && it.sales.length ? `<div class="hint">Earlier sales, tap one to fix it:</div><div class="lookup-links">${it.sales.map(x => `<button type="button" class="btn sm" data-fix="${x.id}">${saleLineLabel(x)}</button>`).join('')}</div>` : '';
     $$('#saleNote [data-fix]').forEach(b => b.onclick = () => openSale(it, b.dataset.fix));
-    const lastPayout = ln ? ln.payoutTo : (it.payoutTo || state.items.slice().sort((a, b) => b.createdAt - a.createdAt).find(i => i.payoutTo)?.payoutTo || '');
+    const lastPayout = ln ? ln.payoutTo : '';
     acctOptions(f.payoutTo, lastPayout);
     $('#saleItemName').textContent = it.name;
     $('#saleItemMeta').textContent = ln ? `${it.qty} bought · ${c.qtySold} sold in ${it.sales.length} sale${it.sales.length === 1 ? '' : 's'} · cost ${fmt(c.unitCost)}/unit` : `${c.qtyLeft} unit${c.qtyLeft === 1 ? '' : 's'} left · cost ${fmt(c.unitCost)}/unit`;
@@ -1795,6 +1855,9 @@
     else openItem(it);
   };
   $('#recentSales').addEventListener('click', e => { const r = e.target.closest('[data-id]'); const it = r && state.items.find(i => i.id === r.dataset.id); if (it) openSale(it, r.dataset.sale); });
+  $('#homeHero').addEventListener('click', e => { const b = e.target.closest('[data-mnav]'); if (!b || b.disabled) return; selectMonth(b.dataset.mnav === 'now' ? curYm() : shiftYm(homeMonth || curYm(), +b.dataset.mnav)); });
+  $('#monthList').addEventListener('click', e => { const r = e.target.closest('[data-ym]'); if (r) selectMonth(r.dataset.ym); });
+  $('#ageList').addEventListener('click', e => { const r = e.target.closest('[data-open]'); const it = r && state.items.find(i => i.id === r.dataset.open); if (it) openItem(it); });
   $('#statusChips').addEventListener('click', e => { const b = e.target.closest('[data-fv]'); if (!b) return; $('#fStatus').value = b.dataset.fv; renderTable(); });
   $('#catChips').addEventListener('click', e => { const b = e.target.closest('[data-fv]'); if (!b) return; $('#fCategory').value = b.dataset.fv; renderTable(); });
   $('#fSort').addEventListener('change', e => { const [k, dir] = e.target.value.split(':'); sort = { k, dir }; renderTable(); });
