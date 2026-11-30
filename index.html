@@ -1890,7 +1890,8 @@
   };
   $('#restoreBtn').onclick = () => $('#restoreFile').click();
   async function applyBackup(s, forceMode) {
-    if (!s || !Array.isArray(s.items)) throw new Error('not a backup file');
+    if (!s || (!Array.isArray(s.items) && typeof s.saleDates !== 'string')) throw new Error('not a backup file');
+    if (!Array.isArray(s.items)) s = Object.assign({}, s, { items: [] });
     const mode = forceMode || (s.merge === true ? 'merge' : state.items.length ? (confirm(`Backup has ${s.items.length} items. OK = replace your current ${state.items.length} items. Cancel = merge (add new, update matching).`) ? 'replace' : 'merge') : 'replace');
     if (mode === 'replace') { const { photos, ...rest } = s; if (!rest.settings) rest.settings = state.settings; if (!Array.isArray(rest.accounts)) rest.accounts = state.accounts; if (!Array.isArray(rest.expenses)) rest.expenses = state.expenses; if (!Array.isArray(rest.trips)) rest.trips = state.trips; state = withDefaults(rest); }
     else {
@@ -1898,6 +1899,7 @@
       const upd = Array.isArray(s.updateFields) ? s.updateFields : null;
       const byId = Object.fromEntries(state.items.map(i => [i.id, i])); for (const it of s.items.map(normalize)) { if (byId[it.id]) { if (upd) { for (const k of upd) if (k in it) byId[it.id][k] = it[k]; } else Object.assign(byId[it.id], it); } else state.items.push(it); }
       state.items.forEach(syncSales);
+      if (typeof s.saleDates === 'string') applyDateLines(s.saleDates);
       const tById = Object.fromEntries(state.trips.map(t => [t.id, t])); for (const t of (s.trips || []).map(normalizeTrip)) { if (tById[t.id]) Object.assign(tById[t.id], t); else state.trips.push(t); }
       const eById = Object.fromEntries(state.expenses.map(e => [e.id, e])); for (const e of (s.expenses || []).map(normalizeExp)) { if (eById[e.id]) Object.assign(eById[e.id], e); else state.expenses.push(e); }
       const aById = Object.fromEntries(state.accounts.map(a => [a.id, a])); for (const a of (s.accounts || []).map(normalizeAcct)) { if (aById[a.id]) Object.assign(aById[a.id], a); else state.accounts.push(a); }
@@ -1934,7 +1936,7 @@
       const key = await inboxKey(state.settings.inboxKey, b64d(env.salt));
       const plain = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(env.iv) }, key, b64d(env.ct)));
       const payload = JSON.parse(plain); const steps = Array.isArray(payload.steps) ? payload.steps : [payload];
-      let n = 0, skipped = 0; for (const st of steps) { if (st.since && state.settings.inboxApplied && st.since <= state.settings.inboxApplied) { skipped++; continue; } await applyBackup(st, 'merge'); n += st.items.length; }
+      let n = 0, skipped = 0; for (const st of steps) { if (st.since && state.settings.inboxApplied && st.since <= state.settings.inboxApplied) { skipped++; continue; } await applyBackup(st, 'merge'); n += (st.items || []).length; }
       state.settings.inboxApplied = env.stamp; save(); render(); $('#inboxBar').classList.remove('show'); toast(`Applied: ${env.summary}`);
     } catch (e) { $('#inboxMsg').innerHTML = `<span class="neg-t">Could not apply. ${e.name === 'OperationError' ? 'Wrong passphrase? Check it in Settings.' : esc(e.message)}</span>`; }
     $('#inboxApply').disabled = false;
