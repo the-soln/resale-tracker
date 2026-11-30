@@ -298,7 +298,10 @@
   .cprow .top { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; } .cprow .top span { font-weight: 700; font-variant-numeric: tabular-nums; }
   .cprow .track { height: 8px; background: var(--surface-2); border-radius: 4px; margin: 6px 0 4px; overflow: hidden; } .cprow .track i { display: block; height: 100%; background: var(--pos); border-radius: 4px; } .cprow .track i.neg { background: var(--neg); }
   .cprow small { color: var(--text-3); font-size: 13px; }
-  .bar { opacity: .4; } .bar.sel { opacity: 1; }
+  .bar { opacity: .4; } .bar.sel { opacity: 1; } .nosel .bar { opacity: 1; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--surface-2); padding: 4px; border-radius: 10px; margin-bottom: 12px; }
+  .seg button { border: 0; background: transparent; color: var(--text-2); padding: 9px 6px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+  .seg button.on { background: var(--bg); color: var(--text); box-shadow: 0 1px 3px rgba(28,25,21,.15); }
   .thumb.ph { display: flex; align-items: center; justify-content: center; color: var(--text-3); font-weight: 700; font-size: 18px; }
   details.sec { border: 1px solid var(--border); border-radius: 10px; margin-top: 10px; background: var(--bg); }
   details.sec > summary { list-style: none; cursor: pointer; padding: 14px; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
@@ -379,7 +382,8 @@
     </div>
     <div class="hero-num" id="homeHero"></div>
     <div class="panel">
-      <h2>Profit by month <span>tap a month to open it</span></h2>
+      <h2>Profit over time <span id="granHint"></span></h2>
+      <div class="seg" id="granSeg"></div>
       <div class="chart-wrap" id="chart"><div class="tip" id="chartTip"></div></div>
       <div id="monthList"></div>
     </div>
@@ -955,28 +959,74 @@
     return JSON.stringify([rows, st.name, st.tagline, st.about, st.policies, st.location, st.theme, st.mode, st.email, st.phone, st.instagram, st.bannerId]);
   }
   const storeDirty = () => !!state.settings.store.ghToken && state.settings.store.publishedSig !== storeSig();
-  let homeMonth = '';   // '' = the current month, 'undated' = sales with no date
+  let homeMonth = '';        // '' = the current month, 'undated' = sales with no date
+  let homeGran = 'months';   // what "Profit over time" lists: months, the open month's weeks, or days
+  let homeWeek = null;       // { from, to } inside the open month, or null
+  let homeDay = '';          // one day inside the open month, or ''
   const ymOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   const curYm = () => ymOf(new Date());
   const shiftYm = (ym, n) => { const [y, m] = ym.split('-'); return ymOf(new Date(+y, +m - 1 + n, 1)); };
   const monthName = (ym, short) => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString(undefined, short ? { month: 'long' } : { month: 'long', year: 'numeric' }); };
   const ageDays = it => { const d = it.purchaseDate ? new Date(it.purchaseDate + 'T12:00:00') : new Date(it.createdAt); return Math.max(0, Math.floor((Date.now() - d) / 864e5)); };
+  const dOf = iso => new Date(iso + 'T12:00:00');
+  const isoOf = d => `${ymOf(d)}-${String(d.getDate()).padStart(2, '0')}`;
+  const addDays = (iso, n) => { const d = dOf(iso); d.setDate(d.getDate() + n); return isoOf(d); };
+  const shortDay = iso => dOf(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const longDay = iso => dOf(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const rangeLabel = (from, to) => from === to ? longDay(from) : `${shortDay(from)} – ${dOf(to).getDate()}`;
+  const monthRange = ym => { const [y, m] = ym.split('-').map(Number); return { from: `${ym}-01`, to: `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}` }; };
+  // a month's weeks run Sunday to Saturday and are cut off at the month's edges, so they add up to the month
+  function weekSegs(ym) { const r = monthRange(ym); const segs = []; let d = r.from; while (d <= r.to) { let end = addDays(d, 6 - dOf(d).getDay()); if (end > r.to) end = r.to; segs.push({ from: d, to: end }); d = addDays(end, 1); } return segs; }
+  function daysIn(from, to) { const out = []; for (let d = from; d <= to; d = addDays(d, 1)) out.push(d); return out; }
+  const zeroStats = () => ({ profit: 0, revenue: 0, units: 0, n: 0, lines: [], exp: 0, exps: [] });
+  function rangeStats(from, to) {
+    const o = zeroStats();
+    for (const it of state.items) for (const x of it.sales) if (x.date && x.date >= from && x.date <= to) { o.profit += saleProfit(it, x); o.revenue += x.price * x.qty; o.units += x.qty; o.n++; o.lines.push({ it, x }); }
+    for (const e of state.expenses) if (e.date && e.date >= from && e.date <= to) { o.exp += e.amount; o.exps.push(e); }
+    return o;
+  }
   function monthStats() {
-    const m = {}; const mk = k => m[k] || (m[k] = { profit: 0, revenue: 0, units: 0, n: 0, lines: [], exp: 0, exps: [] });
+    const m = {}; const mk = k => m[k] || (m[k] = zeroStats());
     for (const it of state.items) for (const x of it.sales) { const o = mk(x.date ? x.date.slice(0, 7) : 'undated'); o.profit += saleProfit(it, x); o.revenue += x.price * x.qty; o.units += x.qty; o.n++; o.lines.push({ it, x }); }
     for (const e of state.expenses) { const o = mk(e.date ? e.date.slice(0, 7) : curYm()); o.exp += e.amount; o.exps.push(e); }
     return m;
   }
-  function selectMonth(ym) { homeMonth = ym === curYm() ? '' : ym; renderHome(); renderChart(); }
+  // the period Home is showing: one day, one week of the open month, or the whole month
+  function homeScope() {
+    const ym = homeMonth || curYm();
+    if (ym === 'undated') return { g: 'undated', ym };
+    if (homeDay) return { g: 'day', ym, from: homeDay, to: homeDay };
+    if (homeWeek) return { g: 'week', ym, from: homeWeek.from, to: homeWeek.to };
+    return Object.assign({ g: 'month', ym }, monthRange(ym));
+  }
+  function selectMonth(ym, gran) { homeMonth = ym === curYm() ? '' : ym; homeWeek = null; homeDay = ''; if (gran) homeGran = gran; renderHome(); renderChart(); }
+  function pickPeriod(kind, key) {
+    if (kind === 'ym') return selectMonth(key, key === 'undated' ? 'months' : 'weeks');   // opening a month shows it week by week
+    if (kind === 'week') { const [from, to] = key.split('|'); if (homeWeek && homeWeek.from === from) homeWeek = null; else { homeWeek = { from, to }; homeGran = 'days'; } homeDay = ''; }
+    else if (kind === 'day') homeDay = homeDay === key ? '' : key;
+    renderHome(); renderChart();
+  }
   function renderHome() {
-    const ms = monthStats(); const cur = curYm(); const sel = homeMonth || cur; const und = sel === 'undated';
-    const S = ms[sel] || { profit: 0, revenue: 0, units: 0, n: 0, lines: [], exp: 0, exps: [] }; const net = o => o.profit - o.exp;
+    const ms = monthStats(); const cur = curYm(); const ym = homeMonth || cur; const und = ym === 'undated'; const td = today();
+    if (und || (homeWeek && homeWeek.from.slice(0, 7) !== ym)) homeWeek = null;
+    if (und || (homeDay && homeDay.slice(0, 7) !== ym)) homeDay = '';
+    if (und) homeGran = 'months';
+    const sc = homeScope(); const g = sc.g; const net = o => o.profit - o.exp;
+    const S = und ? (ms.undated || zeroStats()) : rangeStats(sc.from, sc.to);
     const keys = Object.keys(ms).filter(k => k !== 'undated').sort(); const first = keys[0] || cur;
-    const prev = und ? '' : shiftYm(sel, -1); const P = ms[prev]; const diff = P ? net(S) - net(P) : 0; const pm = prev ? monthName(prev, true) : '';
-    const cmp = und ? 'Left out of the monthly numbers until each one has a date' : !P ? `No sales in ${pm} to compare with` : Math.abs(diff) < 0.005 ? `Same as ${pm}` : `${diff > 0 ? '▲' : '▼'} ${fmt0(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${pm}`;
-    $('#homeHero').innerHTML = `<div class="mnav"><button type="button" data-mnav="-1" aria-label="Previous month" ${und || sel <= first ? 'disabled' : ''}>‹</button><div class="mlbl"><small>${und ? 'Needs dates' : sel === cur ? 'This month' : 'Month'}</small><b>${und ? 'Sales with no date' : monthName(sel)}</b></div><button type="button" data-mnav="1" aria-label="Next month" ${und || sel >= cur ? 'disabled' : ''}>›</button></div>
-      <div class="lbl">${S.exp ? 'Profit after expenses' : 'Profit'}</div><div class="big">${fmt(net(S))}</div><div class="cmp ${!und && P && diff > 0.005 ? 'up' : !und && P && diff < -0.005 ? 'down' : ''}">${cmp}</div>
-      <div class="row"><div class="mini"><div class="l">Sales</div><div class="v">${S.n}<small> · ${S.units} unit${S.units === 1 ? '' : 's'}</small></div></div><div class="mini"><div class="l">Money in</div><div class="v">${fmt0(S.revenue)}</div></div><div class="mini"><div class="l">Expenses</div><div class="v">${fmt0(S.exp)}</div></div></div>${sel !== cur ? `<button type="button" class="back" data-mnav="now">Back to this month</button>` : ''}`;
+    let P = null, pname = '';   // what this period is compared with
+    if (g === 'month') { const pm = shiftYm(ym, -1); const r = monthRange(pm); P = rangeStats(r.from, r.to); pname = monthName(pm, true); }
+    else if (g === 'week') { P = rangeStats(addDays(sc.from, -7), addDays(sc.from, -1)); pname = 'the week before'; }
+    else if (g === 'day') { P = rangeStats(addDays(sc.from, -1), addDays(sc.from, -1)); pname = 'the day before'; }
+    const hasP = !!P && (P.n > 0 || P.exp > 0); const diff = hasP ? net(S) - net(P) : 0;
+    const cmp = und ? 'Left out of the monthly numbers until each one has a date' : !hasP ? `Nothing logged ${g === 'month' ? 'in ' + pname : pname} to compare with` : Math.abs(diff) < 0.005 ? `Same as ${pname}` : `${diff > 0 ? '▲' : '▼'} ${fmt0(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${pname}`;
+    const title = und ? 'Sales with no date' : g === 'month' ? monthName(ym) : rangeLabel(sc.from, sc.to);
+    const kicker = und ? 'Needs dates' : g === 'day' ? (sc.from === td ? 'Today' : 'Day') : g === 'week' ? (sc.from <= td && sc.to >= td ? 'This week' : 'Week') : ym === cur ? 'This month' : 'Month';
+    const noPrev = und || (g === 'month' ? ym <= first : sc.from <= first + '-01'); const noNext = und || (g === 'month' ? ym >= cur : sc.to >= td);
+    const back = g === 'day' ? `<button type="button" class="back" data-mnav="up">Back to ${homeWeek ? rangeLabel(homeWeek.from, homeWeek.to) : 'all of ' + monthName(ym, true)}</button>` : g === 'week' ? `<button type="button" class="back" data-mnav="up">Back to all of ${monthName(ym, true)}</button>` : (und || ym !== cur) ? `<button type="button" class="back" data-mnav="now">Back to this month</button>` : '';
+    $('#homeHero').innerHTML = `<div class="mnav"><button type="button" data-mnav="-1" aria-label="Previous" ${noPrev ? 'disabled' : ''}>‹</button><div class="mlbl"><small>${kicker}</small><b>${title}</b></div><button type="button" data-mnav="1" aria-label="Next" ${noNext ? 'disabled' : ''}>›</button></div>
+      <div class="lbl">${S.exp ? 'Profit after expenses' : 'Profit'}</div><div class="big">${fmt(net(S))}</div><div class="cmp ${!und && hasP && diff > 0.005 ? 'up' : !und && hasP && diff < -0.005 ? 'down' : ''}">${cmp}</div>
+      <div class="row"><div class="mini"><div class="l">Sales</div><div class="v">${S.n}<small> · ${S.units} unit${S.units === 1 ? '' : 's'}</small></div></div><div class="mini"><div class="l">Money in</div><div class="v">${fmt0(S.revenue)}</div></div><div class="mini"><div class="l">Expenses</div><div class="v">${fmt0(S.exp)}</div></div></div>${back}`;
     const rows = [];
     const dirty = storeDirty(); $('#publishDot').hidden = !dirty;
     if (!state.settings.store.ghToken) rows.push(['🛒', 'warn', 'Store not connected', 'Add your GitHub token in Store settings to publish', () => { setTab('store'); openStoreSettings(); }]);
@@ -993,26 +1043,42 @@
     if (stale) rows.push(['⏳', 'warn', `${stale} item${stale === 1 ? '' : 's'} unsold for over 90 days`, 'Worth a markdown or a bundle deal', () => { $('#ageBuckets').scrollIntoView({ block: 'center' }); }]);
     $('#attn').innerHTML = rows.map((r, i) => `<div class="row" data-attn="${i}"><div class="ic ${r[1]}">${r[0]}</div><div class="t"><b>${esc(r[2])}</b><small>${esc(r[3])}</small></div><span class="go">›</span></div>`).join('');
     $$('#attn [data-attn]').forEach(el => el.onclick = () => rows[+el.dataset.attn][4]());
-    // sales in the open month
+    // sales, expenses and trips in the open period
+    const ttl = w => und ? `${w} with no date` : g === 'month' ? `${w} in ${monthName(ym, true)}` : g === 'week' ? `${w}, ${rangeLabel(sc.from, sc.to)}` : `${w} on ${longDay(sc.from)}`;
     const lines = S.lines.slice().sort((a, b) => (b.x.date || '').localeCompare(a.x.date || '') || b.it.createdAt - a.it.createdAt);
-    $('#salesTitle').innerHTML = `${und ? 'Sales with no date' : 'Sales in ' + monthName(sel, true)} <span>tap one to edit or remove it</span>`;
-    $('#recentSales').innerHTML = lines.length ? lines.map(({ it, x }) => { const pr = saleProfit(it, x); return `<div class="sale-row" data-id="${it.id}" data-sale="${x.id}" role="button" tabindex="0"><div class="t"><b>${esc(it.name)}</b><small>${x.qty} × ${fmt(x.price)}${x.date ? ' · ' + fmtDate(x.date) : ''}${it.platform ? ' · ' + esc(it.platform) : ''}</small></div><div class="p ${signCls(pr)}">${fmt(pr)}</div><span class="chev">›</span></div>`; }).join('') : `<div class="hint" style="margin:0">${state.items.some(i => i.sales.length) ? 'No sales logged in this month.' : 'No sales yet. Tap <b>Sold</b> when something goes.'}</div>`;
+    $('#salesTitle').innerHTML = `${ttl('Sales')} <span>tap one to edit or remove it</span>`;
+    $('#recentSales').innerHTML = lines.length ? lines.map(({ it, x }) => { const pr = saleProfit(it, x); return `<div class="sale-row" data-id="${it.id}" data-sale="${x.id}" role="button" tabindex="0"><div class="t"><b>${esc(it.name)}</b><small>${x.qty} × ${fmt(x.price)}${x.date ? ' · ' + fmtDate(x.date) : ''}${it.platform ? ' · ' + esc(it.platform) : ''}</small></div><div class="p ${signCls(pr)}">${fmt(pr)}</div><span class="chev">›</span></div>`; }).join('') : `<div class="hint" style="margin:0">${state.items.some(i => i.sales.length) ? 'No sales logged in this period.' : 'No sales yet. Tap <b>Sold</b> when something goes.'}</div>`;
     $('#undTools').hidden = !(und && lines.length);
     $('#expPanel').hidden = und;
-    $('#expTitle').textContent = 'Expenses in ' + (und ? '' : monthName(sel, true));
+    $('#expTitle').textContent = ttl('Expenses');
     const exps = S.exps.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    $('#expList').innerHTML = exps.length ? exps.map(e => `<div class="sale-row" data-exp="${e.id}" role="button" tabindex="0"><div class="t"><b>${esc(e.category)}</b><small>${e.date ? fmtDate(e.date) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><div class="p neg">−${fmt(e.amount)}</div><span class="chev">›</span></div>`).join('') + (exps.length > 1 ? `<div class="sale-row"><div class="t"><b>Total</b></div><div class="p neg">−${fmt(S.exp)}</div><span class="chev" style="visibility:hidden">›</span></div>` : '') : '<div class="hint" style="margin:0">No expenses logged in this month. Gas, storage, truck rental and supplies all count.</div>';
+    $('#expList').innerHTML = exps.length ? exps.map(e => `<div class="sale-row" data-exp="${e.id}" role="button" tabindex="0"><div class="t"><b>${esc(e.category)}</b><small>${e.date ? fmtDate(e.date) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><div class="p neg">−${fmt(e.amount)}</div><span class="chev">›</span></div>`).join('') + (exps.length > 1 ? `<div class="sale-row"><div class="t"><b>Total</b></div><div class="p neg">−${fmt(S.exp)}</div><span class="chev" style="visibility:hidden">›</span></div>` : '') : '<div class="hint" style="margin:0">No expenses logged in this period. Gas, storage, truck rental and supplies all count.</div>';
     $('#tripPanel').hidden = und;
-    $('#tripTitle').textContent = 'Mileage in ' + (und ? '' : monthName(sel, true));
-    const tr = und ? [] : state.trips.filter(t => (t.date || '').slice(0, 7) === sel).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    $('#tripTitle').textContent = ttl('Mileage');
+    const tr = und ? [] : state.trips.filter(t => t.date && t.date >= sc.from && t.date <= sc.to).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const sub = (m, d) => `<div class="p" style="text-align:right">${miFmt(m)} mi<small style="display:block;font-weight:400;font-size:12px;color:var(--text-3)">${fmt(d)}</small></div>`;
-    $('#tripList').innerHTML = tr.length ? tr.map(t => `<div class="sale-row" data-trip="${t.id}" role="button" tabindex="0"><div class="t"><b>${esc(t.where || t.purpose || 'Trip')}</b><small>${t.date ? fmtDate(t.date) : ''}${t.where && t.purpose ? ' · ' + esc(t.purpose) : ''}</small></div>${sub(t.miles, tripValue(t))}<span class="chev">›</span></div>`).join('') + (tr.length > 1 ? `<div class="sale-row"><div class="t"><b>Total</b></div>${sub(tr.reduce((a, t) => a + t.miles, 0), tr.reduce((a, t) => a + tripValue(t), 0))}<span class="chev" style="visibility:hidden">›</span></div>` : '') : '<div class="hint" style="margin:0">No trips logged in this month. Drives to buy stock, meet a buyer or pick up supplies all count.</div>';
-    const yr = und ? '' : sel.slice(0, 4); const yt = state.trips.filter(t => yr && (t.date || '').slice(0, 4) === yr);
+    $('#tripList').innerHTML = tr.length ? tr.map(t => `<div class="sale-row" data-trip="${t.id}" role="button" tabindex="0"><div class="t"><b>${esc(t.where || t.purpose || 'Trip')}</b><small>${t.date ? fmtDate(t.date) : ''}${t.where && t.purpose ? ' · ' + esc(t.purpose) : ''}</small></div>${sub(t.miles, tripValue(t))}<span class="chev">›</span></div>`).join('') + (tr.length > 1 ? `<div class="sale-row"><div class="t"><b>Total</b></div>${sub(tr.reduce((a, t) => a + t.miles, 0), tr.reduce((a, t) => a + tripValue(t), 0))}<span class="chev" style="visibility:hidden">›</span></div>` : '') : '<div class="hint" style="margin:0">No trips logged in this period. Drives to buy stock, meet a buyer or pick up supplies all count.</div>';
+    const yr = und ? '' : ym.slice(0, 4); const yt = state.trips.filter(t => yr && (t.date || '').slice(0, 4) === yr);
     $('#tripYear').textContent = yt.length ? `${yr} so far: ${miFmt(yt.reduce((a, t) => a + t.miles, 0))} miles, worth ${fmt(yt.reduce((a, t) => a + tripValue(t), 0))} at the mileage rate. This is a tax figure and is not subtracted from the profit above.` : 'Mileage is a tax figure. It is not subtracted from the profit above.';
-    // month by month
-    const tot = keys.reduce((a, k) => (a.profit += ms[k].profit, a.revenue += ms[k].revenue, a.units += ms[k].units, a.exp += ms[k].exp, a), { profit: 0, revenue: 0, units: 0, exp: 0 });
-    const mrow = (k, name, o, cls) => `<div class="mrow ${cls || ''} ${k && k === sel ? 'on' : ''}" ${k ? `data-ym="${k}" role="button" tabindex="0"` : ''}><div class="t"><b>${name}</b><small>${o.units} unit${o.units === 1 ? '' : 's'} · ${fmt0(o.revenue)} in${o.exp ? ` · ${fmt0(o.exp)} expenses` : ''}</small></div><div class="p ${signCls(o.profit - (o.exp || 0))}">${fmt(o.profit - (o.exp || 0))}</div></div>`;
-    $('#monthList').innerHTML = keys.slice().reverse().map(k => mrow(k, monthName(k), ms[k])).join('') + (ms.undated ? mrow('undated', 'No date yet', ms.undated, 'warn') : '') + (keys.length > 1 ? mrow('', 'Total', tot, 'total') : '');
+    // profit over time: months, the open month's weeks, or days
+    const prow = (attr, name, o, cls, on) => `<div class="mrow ${cls || ''} ${on ? 'on' : ''}" ${attr ? attr + ' role="button" tabindex="0"' : ''}><div class="t"><b>${name}</b><small>${o.units} unit${o.units === 1 ? '' : 's'} · ${fmt0(o.revenue)} in${o.exp ? ` · ${fmt0(o.exp)} expenses` : ''}</small></div><div class="p ${signCls(o.profit - (o.exp || 0))}">${fmt(o.profit - (o.exp || 0))}</div></div>`;
+    const nothing = '<div class="hint" style="margin:6px 0 0">Nothing logged in this period yet.</div>';
+    let list = '', hint = '';
+    if (homeGran === 'months') {
+      const tot = keys.reduce((a, k) => (a.profit += ms[k].profit, a.revenue += ms[k].revenue, a.units += ms[k].units, a.exp += ms[k].exp, a), { profit: 0, revenue: 0, units: 0, exp: 0 });
+      list = keys.slice().reverse().map(k => prow(`data-ym="${k}"`, monthName(k), ms[k], '', k === ym)).join('') + (ms.undated ? prow('data-ym="undated"', 'No date yet', ms.undated, 'warn', und) : '') + (keys.length > 1 ? prow('', 'Total', tot, 'total') : '');
+      hint = 'tap a month to see its weeks';
+    } else if (homeGran === 'weeks') {
+      const mr = monthRange(ym); const segs = weekSegs(ym).filter(w => w.from <= td);
+      list = segs.map(w => prow(`data-week="${w.from}|${w.to}"`, rangeLabel(w.from, w.to), rangeStats(w.from, w.to), '', !!homeWeek && homeWeek.from === w.from)).join('') + prow('', `All of ${monthName(ym, true)}`, rangeStats(mr.from, mr.to), 'total');
+      hint = `${monthName(ym, true)} · tap a week to see its days`;
+    } else {
+      const par = homeWeek || monthRange(ym); const days = daysIn(par.from, par.to > td ? td : par.to).map(d => ({ d, o: rangeStats(d, d) })).filter(r => homeWeek || r.o.n > 0 || r.o.exp > 0 || r.d === homeDay);
+      list = (days.length ? days.map(r => prow(`data-day="${r.d}"`, longDay(r.d), r.o, '', homeDay === r.d)).join('') : nothing) + prow('', homeWeek ? rangeLabel(par.from, par.to) : `All of ${monthName(ym, true)}`, rangeStats(par.from, par.to), 'total');
+      hint = `${homeWeek ? rangeLabel(par.from, par.to) : monthName(ym, true)} · tap a day to see its sales`;
+    }
+    $('#monthList').innerHTML = list; $('#granHint').textContent = hint;
+    $('#granSeg').innerHTML = [['months', 'Months'], ['weeks', 'Weeks'], ['days', 'Days']].map(([k, l]) => `<button type="button" data-gran="${k}" class="${homeGran === k ? 'on' : ''}">${l}</button>`).join('');
     // stock age
     const unsold = state.items.map(it => ({ it, c: calc(it) })).filter(r => r.c.qtyLeft > 0).map(r => ({ it: r.it, c: r.c, d: ageDays(r.it) }));
     const B = [['0–30 days', 0, 30], ['31–60', 31, 60], ['61–90', 61, 90], ['Over 90', 91, 1e9]].map(([l, lo, hi]) => { const g = unsold.filter(r => r.d >= lo && r.d <= hi); return { l, n: g.length, cash: g.reduce((a, r) => a + r.c.invested, 0), old: lo > 90 }; });
@@ -1037,7 +1103,8 @@
   }
   $('#soldPickQ').addEventListener('input', renderSoldPick);
   $('#soldPickList').addEventListener('click', e => { const r = e.target.closest('[data-pick]'); if (!r) return; const it = state.items.find(i => i.id === r.dataset.pick); if (it) openSale(it); });
-  $('#soldQuickBtn').onclick = openSoldPick;
+  // Sold goes to the Items list (search, category chips, Mark sold on every card), which is the better way to find something
+  $('#soldQuickBtn').onclick = () => { $('#q').value = ''; $('#fStatus').value = 'unsold'; $('#fCategory').value = ''; setTab('items'); renderTable(); window.scrollTo(0, 0); toast('Find the item, then tap Mark sold'); };
   $('#publishQuickBtn').onclick = () => { setTab('store'); window.scrollTo(0, 0); publishStore(); };
 
   function renderTiles() {
@@ -1072,51 +1139,50 @@
   }
 
   function renderChart() {
-    const months = []; const selYm = homeMonth || curYm();
-    const now = new Date();
-    for (let i = 11; i >= 0; i--) {
-      const m = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      months.push({ key: `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}`, label: m.toLocaleDateString(undefined, { month: 'short' }), yr: m.getFullYear(), v: 0, n: 0 });
+    const cur = curYm(); const ym0 = homeMonth || cur; const und = ym0 === 'undated'; const ym = und ? cur : ym0; const gran = und ? 'months' : homeGran;
+    const net = o => o.profit - o.exp; let B = [];   // one bar per period
+    if (gran === 'months') {
+      const now = new Date();
+      for (let i = 11; i >= 0; i--) { const m = new Date(now.getFullYear(), now.getMonth() - i, 1); const k = ymOf(m); const r = monthRange(k); const o = rangeStats(r.from, r.to); B.push({ kind: 'ym', key: k, label: m.toLocaleDateString(undefined, { month: 'short' }), tip: monthName(k), v: net(o), n: o.units, sel: k === ym0 }); }
+    } else if (gran === 'weeks') {
+      B = weekSegs(ym).map(w => { const o = rangeStats(w.from, w.to); return { kind: 'week', key: w.from + '|' + w.to, label: w.from === w.to ? String(dOf(w.from).getDate()) : `${dOf(w.from).getDate()}–${dOf(w.to).getDate()}`, tip: rangeLabel(w.from, w.to), v: net(o), n: o.units, sel: !!homeWeek && homeWeek.from === w.from }; });
+    } else {
+      const par = homeWeek || monthRange(ym);
+      B = daysIn(par.from, par.to).map(d => { const o = rangeStats(d, d); return { kind: 'day', key: d, label: homeWeek ? dOf(d).toLocaleDateString(undefined, { weekday: 'short' }) : String(dOf(d).getDate()), tip: longDay(d), v: net(o), n: o.units, sel: homeDay === d }; });
     }
-    const idx = Object.fromEntries(months.map((m, i) => [m.key, i]));
-    for (const it of state.items) {
-      const c = calc(it);
-      for (const x of it.sales) if (x.date && idx[x.date.slice(0, 7)] != null) { const m = months[idx[x.date.slice(0, 7)]]; m.v += saleProfit(it, x); m.n += x.qty; }
-    }
-    for (const e of state.expenses) { const k = (e.date || '').slice(0, 7); if (idx[k] != null) months[idx[k]].v -= e.amount; }
-    const wrap = $('#chart'); const tip = $('#chartTip');
+    const wrap = $('#chart'); const tip = $('#chartTip'); const N = B.length;
     const W = Math.max(320, wrap.clientWidth || 1000), H = 200, padL = 50, padR = 8, padT = 14, padB = 26;
-    const maxPos = Math.max(0, ...months.map(m => m.v)), minV = Math.min(0, ...months.map(m => m.v));
+    const maxPos = Math.max(0, ...B.map(b => b.v)), minV = Math.min(0, ...B.map(b => b.v));
     const hasNeg = minV < -0.005;
-    // the scale below zero only goes as deep as the worst month, so one small loss doesn't squash the chart
+    // the scale below zero only goes as deep as the worst period, so one small loss doesn't squash the chart
     const top = maxPos > 1 ? niceCeil(maxPos) : hasNeg ? niceCeil(-minV) / 4 : 100, bottom = hasNeg ? -niceCeil(-minV) : 0;
     const y = v => padT + (top - v) / (top - bottom) * (H - padT - padB);
-    const bw = (W - padL - padR) / 12, barW = Math.min(40, bw * 0.55);
+    const bw = (W - padL - padR) / N, barW = Math.max(3, Math.min(40, bw * 0.6)); const step = Math.max(1, Math.ceil(30 / bw));
     const ticks = hasNeg ? [top, top / 2, 0].concat(-bottom / (top - bottom) >= 0.14 ? [bottom] : []) : [top, top / 2, 0];
-    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Realized profit by month">`;
+    let s = `<svg class="${B.some(b => b.sel) ? '' : 'nosel'}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Profit by ${gran === 'months' ? 'month' : gran === 'weeks' ? 'week' : 'day'}">`;
     for (const t of ticks) s += `<line class="${t === 0 ? 'baseline' : 'grid-line'}" x1="${padL}" x2="${W - padR}" y1="${y(t)}" y2="${y(t)}"/><text class="axis-txt" x="${padL - 6}" y="${y(t) + 4}" text-anchor="end">${shortMoney(t)}</text>`;
-    months.forEach((m, i) => {
+    B.forEach((b, i) => {
       const cx = padL + bw * i + bw / 2, x = cx - barW / 2;
-      const y0 = y(0), y1 = y(m.v), h = Math.abs(y1 - y0);
+      const y0 = y(0), y1 = y(b.v), h = Math.abs(y1 - y0);
       s += `<rect class="bar-hit" x="${padL + bw * i}" y="${padT}" width="${bw}" height="${H - padT - padB}" data-i="${i}"/>`;
-      if (Math.abs(m.v) > 0.005) {
-        const r = Math.min(4, h);
-        s += m.v >= 0
-          ? `<path class="bar pos${m.key === selYm ? ' sel' : ''}" data-i="${i}" d="M${x},${y0} V${y1 + r} a${r},${r} 0 0 1 ${r},-${r} h${barW - 2 * r} a${r},${r} 0 0 1 ${r},${r} V${y0} Z"/>`
-          : `<path class="bar neg${m.key === selYm ? ' sel' : ''}" data-i="${i}" d="M${x},${y0} V${y1 - r} a${r},${r} 0 0 0 ${r},${r} h${barW - 2 * r} a${r},${r} 0 0 0 ${r},-${r} V${y0} Z"/>`;
+      if (Math.abs(b.v) > 0.005) {
+        const r = Math.min(4, h, barW / 2);
+        s += b.v >= 0
+          ? `<path class="bar pos${b.sel ? ' sel' : ''}" data-i="${i}" d="M${x},${y0} V${y1 + r} a${r},${r} 0 0 1 ${r},-${r} h${barW - 2 * r} a${r},${r} 0 0 1 ${r},${r} V${y0} Z"/>`
+          : `<path class="bar neg${b.sel ? ' sel' : ''}" data-i="${i}" d="M${x},${y0} V${y1 - r} a${r},${r} 0 0 0 ${r},${r} h${barW - 2 * r} a${r},${r} 0 0 0 ${r},-${r} V${y0} Z"/>`;
       }
-      if (W >= 600 || i % 2 === 1) s += `<text class="axis-txt" x="${cx}" y="${H - 8}" text-anchor="middle">${m.label}</text>`;
+      if (i % step === (N - 1) % step) s += `<text class="axis-txt" x="${cx}" y="${H - 8}" text-anchor="middle">${b.label}</text>`;
     });
     s += '</svg>';
     wrap.innerHTML = s; wrap.appendChild(tip);
     const svg = $('svg', wrap);
     const show = e => {
       const el = e.target.closest('[data-i]'); if (!el) { tip.style.display = 'none'; return; }
-      const m = months[+el.dataset.i]; const r = wrap.getBoundingClientRect();
-      tip.textContent = `${m.label} ${m.yr}: ${fmt(m.v)} · ${m.n} unit${m.n === 1 ? '' : 's'}`;
+      const b = B[+el.dataset.i]; const r = wrap.getBoundingClientRect();
+      tip.textContent = `${b.tip}: ${fmt(b.v)} · ${b.n} unit${b.n === 1 ? '' : 's'}`;
       tip.style.display = 'block'; tip.style.left = (e.clientX - r.left) + 'px'; tip.style.top = (e.clientY - r.top - 8) + 'px';
     };
-    svg.addEventListener('mousemove', show); svg.addEventListener('click', e => { const el = e.target.closest('[data-i]'); if (el) selectMonth(months[+el.dataset.i].key); });
+    svg.addEventListener('mousemove', show); svg.addEventListener('click', e => { const el = e.target.closest('[data-i]'); if (el) { const b = B[+el.dataset.i]; pickPeriod(b.kind, b.key); } });
     svg.addEventListener('mouseleave', () => tip.style.display = 'none');
   }
   function niceCeil(v) { const p = Math.pow(10, Math.floor(Math.log10(v))); const f = v / p; const n = f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10; return n * p; }
@@ -2059,8 +2125,18 @@
     save(); render(); closeModals(); toast(`Dated ${r.done} sale${r.done === 1 ? '' : 's'}` + (r.left ? ` · ${r.left} still need a date` : ''));
   };
 
-  $('#homeHero').addEventListener('click', e => { const b = e.target.closest('[data-mnav]'); if (!b || b.disabled) return; selectMonth(b.dataset.mnav === 'now' ? curYm() : shiftYm(homeMonth || curYm(), +b.dataset.mnav)); });
-  $('#monthList').addEventListener('click', e => { const r = e.target.closest('[data-ym]'); if (r) selectMonth(r.dataset.ym); });
+  $('#homeHero').addEventListener('click', e => {
+    const b = e.target.closest('[data-mnav]'); if (!b || b.disabled) return; const a = b.dataset.mnav; const sc = homeScope();
+    if (a === 'now') return selectMonth(curYm());
+    if (a === 'up') { if (homeDay) homeDay = ''; else { homeWeek = null; homeGran = 'weeks'; } renderHome(); renderChart(); return; }
+    const n = +a;
+    if (sc.g === 'month') return selectMonth(shiftYm(sc.ym, n));
+    if (sc.g === 'week') { let ym = sc.ym, segs = weekSegs(ym), i = segs.findIndex(w => w.from === sc.from) + n; if (i < 0) { ym = shiftYm(ym, -1); segs = weekSegs(ym); i = segs.length - 1; } else if (i >= segs.length) { ym = shiftYm(ym, 1); segs = weekSegs(ym); i = 0; } homeMonth = ym === curYm() ? '' : ym; homeWeek = segs[i]; homeDay = ''; }
+    else if (sc.g === 'day') { const d = addDays(sc.from, n); const ym = d.slice(0, 7); homeMonth = ym === curYm() ? '' : ym; if (homeWeek) homeWeek = weekSegs(ym).find(w => d >= w.from && d <= w.to) || null; homeDay = d; }
+    renderHome(); renderChart();
+  });
+  $('#monthList').addEventListener('click', e => { const r = e.target.closest('[data-ym],[data-week],[data-day]'); if (!r) return; if (r.dataset.ym) pickPeriod('ym', r.dataset.ym); else if (r.dataset.week) pickPeriod('week', r.dataset.week); else pickPeriod('day', r.dataset.day); });
+  $('#granSeg').addEventListener('click', e => { const b = e.target.closest('[data-gran]'); if (!b) return; const k = b.dataset.gran; if (k === 'months') { homeWeek = null; homeDay = ''; } else if (k === 'weeks') homeDay = ''; if (homeMonth === 'undated' && k !== 'months') homeMonth = ''; homeGran = k; renderHome(); renderChart(); });
   $('#ageList').addEventListener('click', e => { const r = e.target.closest('[data-open]'); const it = r && state.items.find(i => i.id === r.dataset.open); if (it) openItem(it); });
   $('#statusChips').addEventListener('click', e => { const b = e.target.closest('[data-fv]'); if (!b) return; $('#fStatus').value = b.dataset.fv; renderTable(); });
   $('#catChips').addEventListener('click', e => { const b = e.target.closest('[data-fv]'); if (!b) return; $('#fCategory').value = b.dataset.fv; renderTable(); });
