@@ -225,7 +225,7 @@
   .topbar .btn.more { background: var(--surface); color: var(--text); border-color: var(--border); }
   .tabpane[hidden] { display: none !important; }
   .bottom-nav { display: none; }
-  .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+  .quick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 14px 0; }
   .quick button { border: 1px solid var(--border); background: var(--surface); border-radius: 14px; padding: 12px 6px 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 600; font-size: 13px; box-shadow: var(--shadow-sm, 0 2px 8px rgba(0,0,0,.05)); }
   .quick button .i { font-size: 24px; line-height: 1; }
   .quick button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
@@ -361,7 +361,7 @@
   <div class="brand"><span class="nm">The <b>Soln</b></span><span class="sub">Back office</span></div>
   <nav class="tabs" id="tabsTop"></nav>
   <button class="btn more" id="moreBtn">More ▾</button>
-  <span hidden><button id="importBtn"></button><button id="exportCsvBtn"></button><button id="backupBtn"></button><button id="restoreBtn"></button><button id="settingsBtn"></button><span id="storeNote"></span></span>
+  <span hidden><button id="importBtn"></button><button id="exportCsvBtn"></button><button id="exportExpBtn"></button><button id="backupBtn"></button><button id="restoreBtn"></button><button id="settingsBtn"></button><span id="storeNote"></span></span>
   <input type="file" id="restoreFile" accept="application/json" hidden>
 </div></div>
 <div class="wrap">
@@ -374,6 +374,7 @@
       <button type="button" id="scanBtn"><span class="i">📷</span>Scan</button>
       <button type="button" id="addBtn"><span class="i">＋</span>Add</button>
       <button type="button" class="primary" id="soldQuickBtn"><span class="i">💵</span>Sold</button>
+      <button type="button" id="expQuickBtn"><span class="i">🧾</span>Expense</button>
       <button type="button" class="dark" id="publishQuickBtn"><span class="i">🚀</span>Publish<span class="dot" id="publishDot" hidden></span></button>
     </div>
     <div class="hero-num" id="homeHero"></div>
@@ -382,7 +383,10 @@
       <div class="chart-wrap" id="chart"><div class="tip" id="chartTip"></div></div>
       <div id="monthList"></div>
     </div>
-    <div class="panel"><h2 id="salesTitle">Sales</h2><div id="recentSales"></div></div>
+    <div class="panel"><h2 id="salesTitle">Sales</h2>
+      <div id="undTools" hidden><div class="hint" style="margin:0 0 8px">Let Muse find the dates: copy this list to it, then paste its reply back here.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn primary" id="undCopyBtn">Copy list for Muse</button><button type="button" class="btn" id="undPasteBtn">Paste dates back</button></div></div>
+      <div id="recentSales"></div></div>
+    <div class="panel" id="expPanel"><h2><b id="expTitle" style="font-weight:600">Expenses</b><button type="button" class="btn sm" id="addExpBtn">+ Add expense</button></h2><div id="expList"></div></div>
     <div class="tiles" id="tiles"></div>
     <div class="panel attn"><h2>Needs attention</h2><div id="attn"></div></div>
     <div class="panel"><h2>Stock age <span id="ageSub"></span></h2><div class="age-row" id="ageBuckets"></div><div id="ageList"></div></div>
@@ -468,7 +472,8 @@
     <h3>More <button type="button" class="x" data-close aria-label="Close">✕</button></h3>
     <div style="display:grid;gap:8px">
       <button class="btn" data-more="importBtn">Import items (PDF / CSV / paste)</button>
-      <button class="btn" data-more="exportCsvBtn">Export CSV</button>
+      <button class="btn" data-more="exportCsvBtn">Export inventory CSV</button>
+      <button class="btn" data-more="exportExpBtn">Export expenses CSV</button>
       <button class="btn" data-more="backupBtn">Backup to file</button>
       <button class="btn" data-more="restoreBtn">Restore from file</button>
       <button class="btn" data-more="inboxCheckBtn">Check for updates</button>
@@ -580,6 +585,38 @@
     <div class="dlg-actions"><span></span><div class="right">
       <button type="button" class="btn" data-close>Close</button>
       <button type="button" class="btn primary" id="salesListAdd">Record a sale</button>
+    </div></div>
+  </div>
+</div>
+
+<!-- Expense -->
+<div class="modal" id="expModal">
+  <form class="dialog" id="expForm" style="max-width:460px" autocomplete="off">
+    <h3><span id="expModalTitle">Add expense</span> <button type="button" class="x" data-close aria-label="Close">✕</button></h3>
+    <input type="hidden" name="id">
+    <div class="grid">
+      <div class="field"><label>Amount</label><input name="amount" type="number" min="0.01" step="any" required inputmode="decimal" placeholder="0.00"></div>
+      <div class="field"><label>Date</label><input name="date" type="date" required></div>
+      <div class="field full"><label>What for</label><div class="fchips" id="expCats" style="flex-wrap:wrap"></div><input name="category" required placeholder="Pick one above or type your own"></div>
+      <div class="field full"><label>Note (optional)</label><input name="note" placeholder="Truck for the flooring pickup"></div>
+    </div>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="expDeleteBtn" style="display:none">Delete</button><div class="right">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div></div>
+  </form>
+</div>
+
+<!-- Undated sales: list for an assistant, and paste the dates back -->
+<div class="modal" id="undModal">
+  <div class="dialog" style="max-width:560px">
+    <h3><span id="undTitle">Sales with no date</span> <button type="button" class="x" data-close aria-label="Close">✕</button></h3>
+    <div class="hint" id="undHint" style="margin:0 0 8px"></div>
+    <div class="field"><textarea id="undText" style="min-height:300px;font-size:14px;line-height:1.45"></textarea></div>
+    <div class="dlg-actions"><span></span><div class="right">
+      <button type="button" class="btn" data-close>Close</button>
+      <button type="button" class="btn" id="undShare">Share</button>
+      <button type="button" class="btn primary" id="undGo">Copy</button>
     </div></div>
   </div>
 </div>
@@ -757,6 +794,7 @@
     s.settings.store = Object.assign({ name: '', tagline: '', about: '', policies: '', location: '', theme: 'ocean', mode: 'auto', email: '', phone: '', instagram: '', bannerId: '', bannerPub: false, ghRepo: guessRepo(), ghToken: '', ghPath: 'shop', storeUrl: '', lastPublished: '' }, s.settings.store || {});
     s.items = (s.items || []).map(normalize);
     s.accounts = (s.accounts || []).map(normalizeAcct);
+    s.expenses = (s.expenses || []).map(normalizeExp);
     return s;
   }
   function save() {
@@ -805,6 +843,7 @@
       photos: Array.isArray(it.photos) && it.photos.length ? it.photos.filter(p => p && p.id).map(p => ({ id: p.id, pub: !!p.pub })) : (num(it.photoVer) > 0 ? [{ id: it.id, pub: num(it.photoPublished) === num(it.photoVer) }] : [])
     });
   }
+  function normalizeExp(e) { return { id: e.id || uid(), date: e.date || '', category: e.category || 'Other', amount: Math.max(0, num(e.amount)), note: e.note || '' }; }
   function normalizeAcct(a) {
     return { id: a.id || uid(), name: a.name || '', kind: a.kind || 'credit', start: num(a.start), startDate: a.startDate || '',
       adjustments: (a.adjustments || []).map(x => ({ id: x.id || uid(), date: x.date || '', amount: num(x.amount), note: x.note || '' })) };
@@ -897,20 +936,21 @@
   const monthName = (ym, short) => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString(undefined, short ? { month: 'long' } : { month: 'long', year: 'numeric' }); };
   const ageDays = it => { const d = it.purchaseDate ? new Date(it.purchaseDate + 'T12:00:00') : new Date(it.createdAt); return Math.max(0, Math.floor((Date.now() - d) / 864e5)); };
   function monthStats() {
-    const m = {};
-    for (const it of state.items) for (const x of it.sales) { const k = x.date ? x.date.slice(0, 7) : 'undated'; const o = m[k] || (m[k] = { profit: 0, revenue: 0, units: 0, n: 0, lines: [] }); o.profit += saleProfit(it, x); o.revenue += x.price * x.qty; o.units += x.qty; o.n++; o.lines.push({ it, x }); }
+    const m = {}; const mk = k => m[k] || (m[k] = { profit: 0, revenue: 0, units: 0, n: 0, lines: [], exp: 0, exps: [] });
+    for (const it of state.items) for (const x of it.sales) { const o = mk(x.date ? x.date.slice(0, 7) : 'undated'); o.profit += saleProfit(it, x); o.revenue += x.price * x.qty; o.units += x.qty; o.n++; o.lines.push({ it, x }); }
+    for (const e of state.expenses) { const o = mk(e.date ? e.date.slice(0, 7) : curYm()); o.exp += e.amount; o.exps.push(e); }
     return m;
   }
   function selectMonth(ym) { homeMonth = ym === curYm() ? '' : ym; renderHome(); renderChart(); }
   function renderHome() {
     const ms = monthStats(); const cur = curYm(); const sel = homeMonth || cur; const und = sel === 'undated';
-    const S = ms[sel] || { profit: 0, revenue: 0, units: 0, n: 0, lines: [] };
+    const S = ms[sel] || { profit: 0, revenue: 0, units: 0, n: 0, lines: [], exp: 0, exps: [] }; const net = o => o.profit - o.exp;
     const keys = Object.keys(ms).filter(k => k !== 'undated').sort(); const first = keys[0] || cur;
-    const prev = und ? '' : shiftYm(sel, -1); const P = ms[prev]; const diff = P ? S.profit - P.profit : 0; const pm = prev ? monthName(prev, true) : '';
+    const prev = und ? '' : shiftYm(sel, -1); const P = ms[prev]; const diff = P ? net(S) - net(P) : 0; const pm = prev ? monthName(prev, true) : '';
     const cmp = und ? 'Left out of the monthly numbers until each one has a date' : !P ? `No sales in ${pm} to compare with` : Math.abs(diff) < 0.005 ? `Same as ${pm}` : `${diff > 0 ? '▲' : '▼'} ${fmt0(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${pm}`;
     $('#homeHero').innerHTML = `<div class="mnav"><button type="button" data-mnav="-1" aria-label="Previous month" ${und || sel <= first ? 'disabled' : ''}>‹</button><div class="mlbl"><small>${und ? 'Needs dates' : sel === cur ? 'This month' : 'Month'}</small><b>${und ? 'Sales with no date' : monthName(sel)}</b></div><button type="button" data-mnav="1" aria-label="Next month" ${und || sel >= cur ? 'disabled' : ''}>›</button></div>
-      <div class="lbl">Profit</div><div class="big">${fmt(S.profit)}</div><div class="cmp ${!und && P && diff > 0.005 ? 'up' : !und && P && diff < -0.005 ? 'down' : ''}">${cmp}</div>
-      <div class="row"><div class="mini"><div class="l">Sales</div><div class="v">${S.n}<small> · ${S.units} unit${S.units === 1 ? '' : 's'}</small></div></div><div class="mini"><div class="l">Money in</div><div class="v">${fmt0(S.revenue)}</div></div><div class="mini"><div class="l">Margin</div><div class="v">${pct(S.revenue > 0 ? S.profit / S.revenue : null)}</div></div></div>${sel !== cur ? `<button type="button" class="back" data-mnav="now">Back to this month</button>` : ''}`;
+      <div class="lbl">${S.exp ? 'Profit after expenses' : 'Profit'}</div><div class="big">${fmt(net(S))}</div><div class="cmp ${!und && P && diff > 0.005 ? 'up' : !und && P && diff < -0.005 ? 'down' : ''}">${cmp}</div>
+      <div class="row"><div class="mini"><div class="l">Sales</div><div class="v">${S.n}<small> · ${S.units} unit${S.units === 1 ? '' : 's'}</small></div></div><div class="mini"><div class="l">Money in</div><div class="v">${fmt0(S.revenue)}</div></div><div class="mini"><div class="l">Expenses</div><div class="v">${fmt0(S.exp)}</div></div></div>${sel !== cur ? `<button type="button" class="back" data-mnav="now">Back to this month</button>` : ''}`;
     const rows = [];
     const dirty = storeDirty(); $('#publishDot').hidden = !dirty;
     if (!state.settings.store.ghToken) rows.push(['🛒', 'warn', 'Store not connected', 'Add your GitHub token in Store settings to publish', () => { setTab('store'); openStoreSettings(); }]);
@@ -931,10 +971,15 @@
     const lines = S.lines.slice().sort((a, b) => (b.x.date || '').localeCompare(a.x.date || '') || b.it.createdAt - a.it.createdAt);
     $('#salesTitle').innerHTML = `${und ? 'Sales with no date' : 'Sales in ' + monthName(sel, true)} <span>tap one to edit or remove it</span>`;
     $('#recentSales').innerHTML = lines.length ? lines.map(({ it, x }) => { const pr = saleProfit(it, x); return `<div class="sale-row" data-id="${it.id}" data-sale="${x.id}" role="button" tabindex="0"><div class="t"><b>${esc(it.name)}</b><small>${x.qty} × ${fmt(x.price)}${x.date ? ' · ' + fmtDate(x.date) : ''}${it.platform ? ' · ' + esc(it.platform) : ''}</small></div><div class="p ${signCls(pr)}">${fmt(pr)}</div><span class="chev">›</span></div>`; }).join('') : `<div class="hint" style="margin:0">${state.items.some(i => i.sales.length) ? 'No sales logged in this month.' : 'No sales yet. Tap <b>Sold</b> when something goes.'}</div>`;
+    $('#undTools').hidden = !(und && lines.length);
+    $('#expPanel').hidden = und;
+    $('#expTitle').textContent = 'Expenses in ' + (und ? '' : monthName(sel, true));
+    const exps = S.exps.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    $('#expList').innerHTML = exps.length ? exps.map(e => `<div class="sale-row" data-exp="${e.id}" role="button" tabindex="0"><div class="t"><b>${esc(e.category)}</b><small>${e.date ? fmtDate(e.date) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><div class="p neg">−${fmt(e.amount)}</div><span class="chev">›</span></div>`).join('') + (exps.length > 1 ? `<div class="sale-row"><div class="t"><b>Total</b></div><div class="p neg">−${fmt(S.exp)}</div><span class="chev" style="visibility:hidden">›</span></div>` : '') : '<div class="hint" style="margin:0">No expenses logged in this month. Gas, storage, truck rental and supplies all count.</div>';
     // month by month
-    const tot = keys.reduce((a, k) => (a.profit += ms[k].profit, a.revenue += ms[k].revenue, a.units += ms[k].units, a), { profit: 0, revenue: 0, units: 0 });
-    const mrow = (k, name, o, cls) => `<div class="mrow ${cls || ''} ${k && k === sel ? 'on' : ''}" ${k ? `data-ym="${k}" role="button" tabindex="0"` : ''}><div class="t"><b>${name}</b><small>${o.units} unit${o.units === 1 ? '' : 's'} · ${fmt0(o.revenue)} in</small></div><div class="p ${signCls(o.profit)}">${fmt(o.profit)}</div></div>`;
-    $('#monthList').innerHTML = keys.slice().reverse().map(k => mrow(k, monthName(k), ms[k])).join('') + (ms.undated ? mrow('undated', 'No date yet', ms.undated, 'warn') : '') + (keys.length > 1 ? mrow('', 'All dated sales', tot, 'total') : '');
+    const tot = keys.reduce((a, k) => (a.profit += ms[k].profit, a.revenue += ms[k].revenue, a.units += ms[k].units, a.exp += ms[k].exp, a), { profit: 0, revenue: 0, units: 0, exp: 0 });
+    const mrow = (k, name, o, cls) => `<div class="mrow ${cls || ''} ${k && k === sel ? 'on' : ''}" ${k ? `data-ym="${k}" role="button" tabindex="0"` : ''}><div class="t"><b>${name}</b><small>${o.units} unit${o.units === 1 ? '' : 's'} · ${fmt0(o.revenue)} in${o.exp ? ` · ${fmt0(o.exp)} expenses` : ''}</small></div><div class="p ${signCls(o.profit - (o.exp || 0))}">${fmt(o.profit - (o.exp || 0))}</div></div>`;
+    $('#monthList').innerHTML = keys.slice().reverse().map(k => mrow(k, monthName(k), ms[k])).join('') + (ms.undated ? mrow('undated', 'No date yet', ms.undated, 'warn') : '') + (keys.length > 1 ? mrow('', 'Total', tot, 'total') : '');
     // stock age
     const unsold = state.items.map(it => ({ it, c: calc(it) })).filter(r => r.c.qtyLeft > 0).map(r => ({ it: r.it, c: r.c, d: ageDays(r.it) }));
     const B = [['0–30 days', 0, 30], ['31–60', 31, 60], ['61–90', 61, 90], ['Over 90', 91, 1e9]].map(([l, lo, hi]) => { const g = unsold.filter(r => r.d >= lo && r.d <= hi); return { l, n: g.length, cash: g.reduce((a, r) => a + r.c.invested, 0), old: lo > 90 }; });
@@ -971,10 +1016,11 @@
     }
     const roi = t.costSold > 0 ? t.realized / t.costSold : null;
     const potRoi = t.invested > 0 ? t.potential / t.invested : null;
+    const expAll = state.expenses.reduce((a, e) => a + e.amount, 0);
     const tiles = [
       ['Cash tied up', fmt(t.invested), `${t.itemsLeft} item${t.itemsLeft === 1 ? '' : 's'} · ${t.unitsLeft} unit${t.unitsLeft === 1 ? '' : 's'} unsold`],
       ['Still to make', fmt(t.potential), `if the rest sells at asking · ${pct(potRoi)} ROI`, signCls(t.potential)],
-      ['All-time profit', fmt(t.realized), `${t.unitsSold} unit${t.unitsSold === 1 ? '' : 's'} sold · ${pct(roi)} ROI`, signCls(t.realized)],
+      ['All-time profit', fmt(t.realized - expAll), expAll ? `after ${fmt0(expAll)} expenses · ${t.unitsSold} units sold` : `${t.unitsSold} unit${t.unitsSold === 1 ? '' : 's'} sold · ${pct(roi)} ROI`, signCls(t.realized - expAll)],
       ['All-time sales', fmt(t.revenue), `goods cost ${fmt(t.costSold)}`],
     ];
     $('#tiles').innerHTML = tiles.map(([l, v, s, cls]) => `<div class="tile"><div class="lbl">${l}</div><div class="val ${cls || ''}">${v}</div><div class="sub">${s}</div></div>`).join('');
@@ -1004,15 +1050,16 @@
       const c = calc(it);
       for (const x of it.sales) if (x.date && idx[x.date.slice(0, 7)] != null) { const m = months[idx[x.date.slice(0, 7)]]; m.v += saleProfit(it, x); m.n += x.qty; }
     }
+    for (const e of state.expenses) { const k = (e.date || '').slice(0, 7); if (idx[k] != null) months[idx[k]].v -= e.amount; }
     const wrap = $('#chart'); const tip = $('#chartTip');
     const W = Math.max(320, wrap.clientWidth || 1000), H = 200, padL = 50, padR = 8, padT = 14, padB = 26;
-    const rawMax = Math.max(...months.map(m => Math.abs(m.v)));
-    const maxAbs = rawMax > 1 ? rawMax : 100;
-    const hasNeg = months.some(m => m.v < -0.005);
-    const top = niceCeil(maxAbs), bottom = hasNeg ? -top : 0;
+    const maxPos = Math.max(0, ...months.map(m => m.v)), minV = Math.min(0, ...months.map(m => m.v));
+    const hasNeg = minV < -0.005;
+    // the scale below zero only goes as deep as the worst month, so one small loss doesn't squash the chart
+    const top = maxPos > 1 ? niceCeil(maxPos) : hasNeg ? niceCeil(-minV) / 4 : 100, bottom = hasNeg ? -niceCeil(-minV) : 0;
     const y = v => padT + (top - v) / (top - bottom) * (H - padT - padB);
     const bw = (W - padL - padR) / 12, barW = Math.min(40, bw * 0.55);
-    const ticks = hasNeg ? [top, top / 2, 0, -top / 2, -top] : [top, top / 2, 0];
+    const ticks = hasNeg ? [top, top / 2, 0].concat(-bottom / (top - bottom) >= 0.14 ? [bottom] : []) : [top, top / 2, 0];
     let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Realized profit by month">`;
     for (const t of ticks) s += `<line class="${t === 0 ? 'baseline' : 'grid-line'}" x1="${padL}" x2="${W - padR}" y1="${y(t)}" y2="${y(t)}"/><text class="axis-txt" x="${padL - 6}" y="${y(t) + 4}" text-anchor="end">${shortMoney(t)}</text>`;
     months.forEach((m, i) => {
@@ -1746,12 +1793,13 @@
   async function applyBackup(s, forceMode) {
     if (!s || !Array.isArray(s.items)) throw new Error('not a backup file');
     const mode = forceMode || (s.merge === true ? 'merge' : state.items.length ? (confirm(`Backup has ${s.items.length} items. OK = replace your current ${state.items.length} items. Cancel = merge (add new, update matching).`) ? 'replace' : 'merge') : 'replace');
-    if (mode === 'replace') { const { photos, ...rest } = s; if (!rest.settings) rest.settings = state.settings; if (!Array.isArray(rest.accounts)) rest.accounts = state.accounts; state = withDefaults(rest); }
+    if (mode === 'replace') { const { photos, ...rest } = s; if (!rest.settings) rest.settings = state.settings; if (!Array.isArray(rest.accounts)) rest.accounts = state.accounts; if (!Array.isArray(rest.expenses)) rest.expenses = state.expenses; state = withDefaults(rest); }
     else {
       if (Array.isArray(s.deleteIds) && s.deleteIds.length) { const del = new Set(s.deleteIds); for (const it of state.items) if (del.has(it.id)) for (const p of it.photos) idb.del(p.id); state.items = state.items.filter(i => !del.has(i.id)); }
       const upd = Array.isArray(s.updateFields) ? s.updateFields : null;
       const byId = Object.fromEntries(state.items.map(i => [i.id, i])); for (const it of s.items.map(normalize)) { if (byId[it.id]) { if (upd) { for (const k of upd) if (k in it) byId[it.id][k] = it[k]; } else Object.assign(byId[it.id], it); } else state.items.push(it); }
       state.items.forEach(syncSales);
+      const eById = Object.fromEntries(state.expenses.map(e => [e.id, e])); for (const e of (s.expenses || []).map(normalizeExp)) { if (eById[e.id]) Object.assign(eById[e.id], e); else state.expenses.push(e); }
       const aById = Object.fromEntries(state.accounts.map(a => [a.id, a])); for (const a of (s.accounts || []).map(normalizeAcct)) { if (aById[a.id]) Object.assign(aById[a.id], a); else state.accounts.push(a); }
     }
     if (s.photos) for (const id in s.photos) { try { await idb.put(id, b64ToBlob(s.photos[id])); } catch (e2) {} }
@@ -1855,6 +1903,83 @@
     else openItem(it);
   };
   $('#recentSales').addEventListener('click', e => { const r = e.target.closest('[data-id]'); const it = r && state.items.find(i => i.id === r.dataset.id); if (it) openSale(it, r.dataset.sale); });
+  // ---------- expenses ----------
+  const EXP_CATS = ['Gas', 'Storage', 'Supplies', 'Truck rental', 'Tools', 'Fees', 'Other'];
+  const expForm = $('#expForm');
+  function renderExpCats() { const cur = expForm.elements.category.value.trim(); const cats = [...new Set([...EXP_CATS, ...state.expenses.map(e => e.category)].filter(Boolean))]; $('#expCats').innerHTML = cats.map(c => `<button type="button" class="fchip ${c === cur ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join(''); }
+  function openExp(e) {
+    expForm.reset(); const f = expForm.elements;
+    f.id.value = e ? e.id : ''; f.amount.value = e ? e.amount : ''; f.date.value = e ? e.date : today(); f.date.max = today(); f.category.value = e ? e.category : ''; f.note.value = e ? e.note : '';
+    $('#expModalTitle').textContent = e ? 'Edit expense' : 'Add expense'; $('#expDeleteBtn').style.display = e ? '' : 'none';
+    renderExpCats(); openModal('expModal'); if (!e) setTimeout(() => f.amount.focus(), 60);
+  }
+  $('#expCats').addEventListener('click', ev => { const b = ev.target.closest('[data-cat]'); if (!b) return; expForm.elements.category.value = b.dataset.cat; renderExpCats(); });
+  expForm.elements.category.addEventListener('input', renderExpCats);
+  expForm.addEventListener('submit', ev => {
+    ev.preventDefault(); const f = expForm.elements;
+    const e = normalizeExp({ id: f.id.value || undefined, date: f.date.value || today(), category: f.category.value.trim() || 'Other', amount: f.amount.value, note: f.note.value.trim() });
+    const ex = state.expenses.find(x => x.id === e.id); if (ex) Object.assign(ex, e); else state.expenses.push(e);
+    const ym = e.date.slice(0, 7); homeMonth = ym === curYm() ? '' : ym;
+    save(); render(); closeModals(); toast(ex ? 'Expense updated' : `Expense added: ${fmt(e.amount)}`);
+  });
+  $('#expDeleteBtn').onclick = () => { const e = state.expenses.find(x => x.id === expForm.elements.id.value); if (e && confirm(`Delete this ${fmt(e.amount)} expense?`)) { state.expenses = state.expenses.filter(x => x !== e); save(); render(); closeModals(); toast('Expense deleted'); } };
+  $('#addExpBtn').onclick = () => openExp(null); $('#expQuickBtn').onclick = () => openExp(null);
+  $('#expList').addEventListener('click', ev => { const r = ev.target.closest('[data-exp]'); const e = r && state.expenses.find(x => x.id === r.dataset.exp); if (e) openExp(e); });
+  $('#exportExpBtn').onclick = () => {
+    const rows = state.expenses.slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    download(`resale-expenses-${today()}.csv`, '﻿' + ['date,category,amount,note'].concat(rows.map(e => [e.date, e.category, e.amount.toFixed(2), e.note].map(csv).join(','))).join('\r\n'), 'text/csv');
+  };
+
+  // ---------- sales with no date: a list an assistant can work from, and a way to paste its answer back ----------
+  // The code is worked out from the item's id, so the same sale always gets the same code.
+  const saleCode = (it, n) => { let h = 2166136261; for (const ch of it.id) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36).toUpperCase().padStart(5, '0').slice(-5) + (n ? '-' + (n + 1) : ''); };
+  const undatedSales = () => state.items.flatMap(it => it.sales.filter(x => !x.date).map((x, n) => ({ it, x, code: saleCode(it, n) })));
+  function undatedText() {
+    const rows = undatedSales(); const long = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return ['I sell new building materials (windows, doors, flooring, tools) for cash pickup in Philadelphia, mostly through Facebook Marketplace. The sales below were logged without a date.',
+      'Please look through my Facebook Marketplace and Messenger conversations and find the most likely date each one was picked up or paid for. An approximate date is fine.',
+      '', 'Reply with one line per sale in exactly this form, and nothing else on the line:', 'CODE = YYYY-MM-DD', "If you can't find one, write:  CODE = unknown", '', `Sales (${rows.length}):`]
+      .concat(rows.map(({ it, x, code }) => `[${code}] ${x.qty} x ${it.name}${it.model ? ' (model ' + it.model + ')' : ''}${it.size ? ', size ' + it.size : ''} | ${fmt(x.price)} each, ${fmt0(x.price * x.qty)} total | sold on ${it.platform || 'Facebook Marketplace'}${it.purchaseDate ? ' | sold some time after ' + long(it.purchaseDate) : ''}`)).join('\n');
+  }
+  function parseLooseDate(t) {
+    let m = t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/); let y, mo, d;
+    if (m) [y, mo, d] = [+m[1], +m[2], +m[3]];
+    else if ((m = t.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/))) [mo, d, y] = [+m[1], +m[2], +m[3] < 100 ? 2000 + +m[3] : +m[3]];
+    else if ((m = t.match(/([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/))) { const dt = new Date(`${m[1]} ${m[2]}, ${m[3]} 12:00:00`); if (isNaN(dt)) return ''; [y, mo, d] = [dt.getFullYear(), dt.getMonth() + 1, dt.getDate()]; }
+    else return '';
+    const dt = new Date(y, mo - 1, d); if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return '';
+    const iso = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`; return iso > today() ? '' : iso;
+  }
+  function applyDateLines(text) {
+    const rows = undatedSales(); const byCode = Object.fromEntries(rows.map(r => [r.code, r]));
+    let done = 0, miss = 0; const touched = new Set();
+    for (const line of String(text).split(/\r?\n/)) {
+      const up = line.toUpperCase(); const toks = up.match(/\b[A-Z0-9]{5}(?:-\d+)?\b/g) || []; const code = toks.find(t => byCode[t]); if (!code) continue;
+      const date = parseLooseDate(line.slice(up.indexOf(code) + code.length)); const r = byCode[code];
+      if (!date || r.x.date) { miss++; continue; }
+      r.x.date = date; touched.add(r.it); done++;
+    }
+    for (const it of touched) deriveSold(it);
+    return { done, miss, left: rows.length - done };
+  }
+  let undMode = 'copy';
+  function openUnd(mode) {
+    undMode = mode; const ta = $('#undText');
+    if (mode === 'copy') { $('#undTitle').textContent = 'List for Muse'; $('#undHint').textContent = 'Copy this, paste it to Muse (or any assistant), then come back and paste its reply.'; ta.readOnly = true; ta.value = undatedText(); ta.placeholder = ''; $('#undGo').textContent = 'Copy'; $('#undShare').style.display = navigator.share ? '' : 'none'; }
+    else { $('#undTitle').textContent = 'Paste dates back'; $('#undHint').textContent = 'Paste the reply here. Each line needs a code and a date, like  K3F9A = 2026-07-14'; ta.readOnly = false; ta.value = ''; ta.placeholder = 'K3F9A = 2026-07-14\nB7Q2M = 2026-08-02'; $('#undGo').textContent = 'Apply dates'; $('#undShare').style.display = 'none'; }
+    openModal('undModal'); if (mode === 'paste') setTimeout(() => ta.focus(), 60);
+  }
+  $('#undCopyBtn').onclick = () => openUnd('copy'); $('#undPasteBtn').onclick = () => openUnd('paste');
+  $('#undShare').onclick = () => { navigator.share({ text: $('#undText').value }).catch(() => {}); };
+  $('#undGo').onclick = async () => {
+    const ta = $('#undText');
+    if (undMode === 'copy') { try { await navigator.clipboard.writeText(ta.value); toast('Copied. Paste it to Muse.'); } catch (e) { ta.focus(); ta.select(); toast('Select all and copy it'); } return; }
+    const r = applyDateLines(ta.value);
+    if (!r.done) { toast(r.miss ? 'Found the codes but no usable dates' : 'No matching codes found in that text'); return; }
+    if (!r.left) homeMonth = '';
+    save(); render(); closeModals(); toast(`Dated ${r.done} sale${r.done === 1 ? '' : 's'}` + (r.left ? ` · ${r.left} still need a date` : ''));
+  };
+
   $('#homeHero').addEventListener('click', e => { const b = e.target.closest('[data-mnav]'); if (!b || b.disabled) return; selectMonth(b.dataset.mnav === 'now' ? curYm() : shiftYm(homeMonth || curYm(), +b.dataset.mnav)); });
   $('#monthList').addEventListener('click', e => { const r = e.target.closest('[data-ym]'); if (r) selectMonth(r.dataset.ym); });
   $('#ageList').addEventListener('click', e => { const r = e.target.closest('[data-open]'); const it = r && state.items.find(i => i.id === r.dataset.open); if (it) openItem(it); });
