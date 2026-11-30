@@ -361,7 +361,7 @@
   <div class="brand"><span class="nm">The <b>Soln</b></span><span class="sub">Back office</span></div>
   <nav class="tabs" id="tabsTop"></nav>
   <button class="btn more" id="moreBtn">More ▾</button>
-  <span hidden><button id="importBtn"></button><button id="exportCsvBtn"></button><button id="exportExpBtn"></button><button id="backupBtn"></button><button id="restoreBtn"></button><button id="settingsBtn"></button><span id="storeNote"></span></span>
+  <span hidden><button id="importBtn"></button><button id="exportCsvBtn"></button><button id="exportExpBtn"></button><button id="exportTripBtn"></button><button id="backupBtn"></button><button id="restoreBtn"></button><button id="settingsBtn"></button><span id="storeNote"></span></span>
   <input type="file" id="restoreFile" accept="application/json" hidden>
 </div></div>
 <div class="wrap">
@@ -387,6 +387,7 @@
       <div id="undTools" hidden><div class="hint" style="margin:0 0 8px">Let Muse find the dates: copy this list to it, then paste its reply back here.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn primary" id="undCopyBtn">Copy list for Muse</button><button type="button" class="btn" id="undPasteBtn">Paste dates back</button></div></div>
       <div id="recentSales"></div></div>
     <div class="panel" id="expPanel"><h2><b id="expTitle" style="font-weight:600">Expenses</b><button type="button" class="btn sm" id="addExpBtn">+ Add expense</button></h2><div id="expList"></div></div>
+    <div class="panel" id="tripPanel"><h2><b id="tripTitle" style="font-weight:600">Mileage</b><button type="button" class="btn sm" id="addTripBtn">+ Add trip</button></h2><div id="tripList"></div><div class="hint" id="tripYear"></div></div>
     <div class="tiles" id="tiles"></div>
     <div class="panel attn"><h2>Needs attention</h2><div id="attn"></div></div>
     <div class="panel"><h2>Stock age <span id="ageSub"></span></h2><div class="age-row" id="ageBuckets"></div><div id="ageList"></div></div>
@@ -474,6 +475,7 @@
       <button class="btn" data-more="importBtn">Import items (PDF / CSV / paste)</button>
       <button class="btn" data-more="exportCsvBtn">Export inventory CSV</button>
       <button class="btn" data-more="exportExpBtn">Export expenses CSV</button>
+      <button class="btn" data-more="exportTripBtn">Export mileage CSV</button>
       <button class="btn" data-more="backupBtn">Backup to file</button>
       <button class="btn" data-more="restoreBtn">Restore from file</button>
       <button class="btn" data-more="inboxCheckBtn">Check for updates</button>
@@ -600,7 +602,28 @@
       <div class="field full"><label>What for</label><div class="fchips" id="expCats" style="flex-wrap:wrap"></div><input name="category" required placeholder="Pick one above or type your own"></div>
       <div class="field full"><label>Note (optional)</label><input name="note" placeholder="Truck for the flooring pickup"></div>
     </div>
+    <button type="button" class="btn sm" id="expToTrip" style="margin-top:12px">🚗 Driving? Log miles instead</button>
     <div class="dlg-actions"><button type="button" class="btn danger" id="expDeleteBtn" style="display:none">Delete</button><div class="right">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div></div>
+  </form>
+</div>
+
+<!-- Mileage trip -->
+<div class="modal" id="tripModal">
+  <form class="dialog" id="tripForm" style="max-width:460px" autocomplete="off">
+    <h3><span id="tripModalTitle">Add trip</span> <button type="button" class="x" data-close aria-label="Close">✕</button></h3>
+    <input type="hidden" name="id">
+    <div class="grid">
+      <div class="field"><label>Miles driven</label><input name="miles" type="number" min="0.1" step="any" required inputmode="decimal" placeholder="0"></div>
+      <div class="field"><label>Date</label><input name="date" type="date" required></div>
+      <div class="field check full" id="tripRoundRow" style="padding-top:2px"><input type="checkbox" name="round" id="tripRoundChk"><label for="tripRoundChk">That was one way. Double it for the round trip.</label></div>
+      <div class="field full"><label>Where to</label><input name="where" list="tripWhereList" placeholder="Home Depot, Cherry Hill"><datalist id="tripWhereList"></datalist></div>
+      <div class="field full"><label>Why</label><div class="fchips" id="tripWhy" style="flex-wrap:wrap"></div><input name="purpose" placeholder="Pick one above or type your own"></div>
+    </div>
+    <div class="preview" id="tripPreview"></div>
+    <div class="dlg-actions"><button type="button" class="btn danger" id="tripDeleteBtn" style="display:none">Delete</button><div class="right">
       <button type="button" class="btn" data-close>Cancel</button>
       <button type="submit" class="btn primary">Save</button>
     </div></div>
@@ -741,6 +764,7 @@
     <div class="grid">
       <div class="field"><label>Default platform fee %</label><input name="feePct" type="number" min="0" max="100" step="0.1" inputmode="decimal"></div>
       <div class="field"><label>Currency symbol</label><input name="currency" maxlength="4"></div>
+      <div class="field full"><label>Mileage rate, cents per mile</label><input name="mileRate" type="number" min="0" max="500" step="any" inputmode="decimal" placeholder="IRS rate for the trip's date"><div class="hint">Leave blank to use the IRS business rate for each trip's date (76 from July 2026, 72.5 before). Fill it in only to use your own rate on new trips.</div></div>
       <div class="field check full"><input type="checkbox" name="onlineLookup" id="onlineLookupChk"><label for="onlineLookupChk">Look up scanned barcodes online</label></div>
       <div class="field full"><label>Update inbox passphrase</label><input name="inboxKey" type="password" autocomplete="off" placeholder="from the passphrase file"><div class="hint">Lets the app pull inventory updates that were posted for you. Updates are encrypted with this phrase; leave blank to turn it off.</div></div>
     </div>
@@ -795,6 +819,7 @@
     s.items = (s.items || []).map(normalize);
     s.accounts = (s.accounts || []).map(normalizeAcct);
     s.expenses = (s.expenses || []).map(normalizeExp);
+    s.trips = (s.trips || []).map(normalizeTrip);
     return s;
   }
   function save() {
@@ -843,6 +868,7 @@
       photos: Array.isArray(it.photos) && it.photos.length ? it.photos.filter(p => p && p.id).map(p => ({ id: p.id, pub: !!p.pub })) : (num(it.photoVer) > 0 ? [{ id: it.id, pub: num(it.photoPublished) === num(it.photoVer) }] : [])
     });
   }
+  function normalizeTrip(t) { return { id: t.id || uid(), date: t.date || '', miles: Math.max(0, num(t.miles)), rate: num(t.rate), where: t.where || '', purpose: t.purpose || '' }; }
   function normalizeExp(e) { return { id: e.id || uid(), date: e.date || '', category: e.category || 'Other', amount: Math.max(0, num(e.amount)), note: e.note || '' }; }
   function normalizeAcct(a) {
     return { id: a.id || uid(), name: a.name || '', kind: a.kind || 'credit', start: num(a.start), startDate: a.startDate || '',
@@ -976,6 +1002,13 @@
     $('#expTitle').textContent = 'Expenses in ' + (und ? '' : monthName(sel, true));
     const exps = S.exps.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     $('#expList').innerHTML = exps.length ? exps.map(e => `<div class="sale-row" data-exp="${e.id}" role="button" tabindex="0"><div class="t"><b>${esc(e.category)}</b><small>${e.date ? fmtDate(e.date) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><div class="p neg">−${fmt(e.amount)}</div><span class="chev">›</span></div>`).join('') + (exps.length > 1 ? `<div class="sale-row"><div class="t"><b>Total</b></div><div class="p neg">−${fmt(S.exp)}</div><span class="chev" style="visibility:hidden">›</span></div>` : '') : '<div class="hint" style="margin:0">No expenses logged in this month. Gas, storage, truck rental and supplies all count.</div>';
+    $('#tripPanel').hidden = und;
+    $('#tripTitle').textContent = 'Mileage in ' + (und ? '' : monthName(sel, true));
+    const tr = und ? [] : state.trips.filter(t => (t.date || '').slice(0, 7) === sel).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const sub = (m, d) => `<div class="p" style="text-align:right">${miFmt(m)} mi<small style="display:block;font-weight:400;font-size:12px;color:var(--text-3)">${fmt(d)}</small></div>`;
+    $('#tripList').innerHTML = tr.length ? tr.map(t => `<div class="sale-row" data-trip="${t.id}" role="button" tabindex="0"><div class="t"><b>${esc(t.where || t.purpose || 'Trip')}</b><small>${t.date ? fmtDate(t.date) : ''}${t.where && t.purpose ? ' · ' + esc(t.purpose) : ''}</small></div>${sub(t.miles, tripValue(t))}<span class="chev">›</span></div>`).join('') + (tr.length > 1 ? `<div class="sale-row"><div class="t"><b>Total</b></div>${sub(tr.reduce((a, t) => a + t.miles, 0), tr.reduce((a, t) => a + tripValue(t), 0))}<span class="chev" style="visibility:hidden">›</span></div>` : '') : '<div class="hint" style="margin:0">No trips logged in this month. Drives to buy stock, meet a buyer or pick up supplies all count.</div>';
+    const yr = und ? '' : sel.slice(0, 4); const yt = state.trips.filter(t => yr && (t.date || '').slice(0, 4) === yr);
+    $('#tripYear').textContent = yt.length ? `${yr} so far: ${miFmt(yt.reduce((a, t) => a + t.miles, 0))} miles, worth ${fmt(yt.reduce((a, t) => a + tripValue(t), 0))} at the mileage rate. This is a tax figure and is not subtracted from the profit above.` : 'Mileage is a tax figure. It is not subtracted from the profit above.';
     // month by month
     const tot = keys.reduce((a, k) => (a.profit += ms[k].profit, a.revenue += ms[k].revenue, a.units += ms[k].units, a.exp += ms[k].exp, a), { profit: 0, revenue: 0, units: 0, exp: 0 });
     const mrow = (k, name, o, cls) => `<div class="mrow ${cls || ''} ${k && k === sel ? 'on' : ''}" ${k ? `data-ym="${k}" role="button" tabindex="0"` : ''}><div class="t"><b>${name}</b><small>${o.units} unit${o.units === 1 ? '' : 's'} · ${fmt0(o.revenue)} in${o.exp ? ` · ${fmt0(o.exp)} expenses` : ''}</small></div><div class="p ${signCls(o.profit - (o.exp || 0))}">${fmt(o.profit - (o.exp || 0))}</div></div>`;
@@ -1775,13 +1808,13 @@
 
   // ---------- settings ----------
   const settingsModal = $('#settingsModal'), settingsForm = $('#settingsForm');
-  $('#settingsBtn').onclick = () => { const f = settingsForm.elements; f.feePct.value = state.settings.feePct; f.currency.value = state.settings.currency; f.onlineLookup.checked = !!state.settings.onlineLookup; f.googleKey.value = state.settings.googleKey || ''; f.googleCx.value = state.settings.googleCx || ''; f.inboxKey.value = state.settings.inboxKey || ''; $('#versionNote').textContent = `Resale Tracker v${VERSION}`; openModal('settingsModal'); };
+  $('#settingsBtn').onclick = () => { const f = settingsForm.elements; f.feePct.value = state.settings.feePct; f.currency.value = state.settings.currency; f.mileRate.value = state.settings.mileRate || ''; f.onlineLookup.checked = !!state.settings.onlineLookup; f.googleKey.value = state.settings.googleKey || ''; f.googleCx.value = state.settings.googleCx || ''; f.inboxKey.value = state.settings.inboxKey || ''; $('#versionNote').textContent = `Resale Tracker v${VERSION}`; openModal('settingsModal'); };
   settingsForm.addEventListener('submit', e => {
     e.preventDefault(); const f = settingsForm.elements;
-    state.settings.feePct = num(f.feePct.value); state.settings.currency = f.currency.value || '$'; state.settings.onlineLookup = f.onlineLookup.checked; state.settings.googleKey = f.googleKey.value.trim(); state.settings.googleCx = f.googleCx.value.trim(); const prevKey = state.settings.inboxKey; state.settings.inboxKey = f.inboxKey.value.trim(); if (state.settings.inboxKey && state.settings.inboxKey !== prevKey) setTimeout(() => checkInbox(true), 300);
+    state.settings.feePct = num(f.feePct.value); state.settings.currency = f.currency.value || '$'; state.settings.mileRate = num(f.mileRate.value) > 0 ? num(f.mileRate.value) : ''; state.settings.onlineLookup = f.onlineLookup.checked; state.settings.googleKey = f.googleKey.value.trim(); state.settings.googleCx = f.googleCx.value.trim(); const prevKey = state.settings.inboxKey; state.settings.inboxKey = f.inboxKey.value.trim(); if (state.settings.inboxKey && state.settings.inboxKey !== prevKey) setTimeout(() => checkInbox(true), 300);
     save(); render(); closeModals(); toast('Settings saved');
   });
-  $('#wipeBtn').onclick = () => { if (confirm('Delete ALL items and cards? Make a backup first if you want to keep them.') && confirm('Really delete everything?')) { state.items = []; state.accounts = []; idb.keys().then(ks => ks.forEach(k => idb.del(k))); save(); render(); closeModals(); toast('All data deleted'); } };
+  $('#wipeBtn').onclick = () => { if (confirm('Delete ALL items and cards? Make a backup first if you want to keep them.') && confirm('Really delete everything?')) { state.items = []; state.accounts = []; state.expenses = []; state.trips = []; idb.keys().then(ks => ks.forEach(k => idb.del(k))); save(); render(); closeModals(); toast('All data deleted'); } };
 
   // ---------- backup / restore / csv ----------
   $('#backupBtn').onclick = async () => {
@@ -1793,12 +1826,13 @@
   async function applyBackup(s, forceMode) {
     if (!s || !Array.isArray(s.items)) throw new Error('not a backup file');
     const mode = forceMode || (s.merge === true ? 'merge' : state.items.length ? (confirm(`Backup has ${s.items.length} items. OK = replace your current ${state.items.length} items. Cancel = merge (add new, update matching).`) ? 'replace' : 'merge') : 'replace');
-    if (mode === 'replace') { const { photos, ...rest } = s; if (!rest.settings) rest.settings = state.settings; if (!Array.isArray(rest.accounts)) rest.accounts = state.accounts; if (!Array.isArray(rest.expenses)) rest.expenses = state.expenses; state = withDefaults(rest); }
+    if (mode === 'replace') { const { photos, ...rest } = s; if (!rest.settings) rest.settings = state.settings; if (!Array.isArray(rest.accounts)) rest.accounts = state.accounts; if (!Array.isArray(rest.expenses)) rest.expenses = state.expenses; if (!Array.isArray(rest.trips)) rest.trips = state.trips; state = withDefaults(rest); }
     else {
       if (Array.isArray(s.deleteIds) && s.deleteIds.length) { const del = new Set(s.deleteIds); for (const it of state.items) if (del.has(it.id)) for (const p of it.photos) idb.del(p.id); state.items = state.items.filter(i => !del.has(i.id)); }
       const upd = Array.isArray(s.updateFields) ? s.updateFields : null;
       const byId = Object.fromEntries(state.items.map(i => [i.id, i])); for (const it of s.items.map(normalize)) { if (byId[it.id]) { if (upd) { for (const k of upd) if (k in it) byId[it.id][k] = it[k]; } else Object.assign(byId[it.id], it); } else state.items.push(it); }
       state.items.forEach(syncSales);
+      const tById = Object.fromEntries(state.trips.map(t => [t.id, t])); for (const t of (s.trips || []).map(normalizeTrip)) { if (tById[t.id]) Object.assign(tById[t.id], t); else state.trips.push(t); }
       const eById = Object.fromEntries(state.expenses.map(e => [e.id, e])); for (const e of (s.expenses || []).map(normalizeExp)) { if (eById[e.id]) Object.assign(eById[e.id], e); else state.expenses.push(e); }
       const aById = Object.fromEntries(state.accounts.map(a => [a.id, a])); for (const a of (s.accounts || []).map(normalizeAcct)) { if (aById[a.id]) Object.assign(aById[a.id], a); else state.accounts.push(a); }
     }
@@ -1911,6 +1945,7 @@
     expForm.reset(); const f = expForm.elements;
     f.id.value = e ? e.id : ''; f.amount.value = e ? e.amount : ''; f.date.value = e ? e.date : today(); f.date.max = today(); f.category.value = e ? e.category : ''; f.note.value = e ? e.note : '';
     $('#expModalTitle').textContent = e ? 'Edit expense' : 'Add expense'; $('#expDeleteBtn').style.display = e ? '' : 'none';
+    $('#expToTrip').hidden = !!e;
     renderExpCats(); openModal('expModal'); if (!e) setTimeout(() => f.amount.focus(), 60);
   }
   $('#expCats').addEventListener('click', ev => { const b = ev.target.closest('[data-cat]'); if (!b) return; expForm.elements.category.value = b.dataset.cat; renderExpCats(); });
@@ -1928,6 +1963,50 @@
   $('#exportExpBtn').onclick = () => {
     const rows = state.expenses.slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
     download(`resale-expenses-${today()}.csv`, '﻿' + ['date,category,amount,note'].concat(rows.map(e => [e.date, e.category, e.amount.toFixed(2), e.note].map(csv).join(','))).join('\r\n'), 'text/csv');
+  };
+
+  // ---------- mileage ----------
+  const MILE_RATES = [['2026-07-01', 0.76], ['2026-01-01', 0.725], ['2025-01-01', 0.70], ['2024-01-01', 0.67]];   // IRS business rate per mile, newest first
+  const mileRate = date => { const own = num(state.settings.mileRate); if (own > 0) return own / 100; const r = MILE_RATES.find(([d]) => (date || today()) >= d); return r ? r[1] : MILE_RATES[MILE_RATES.length - 1][1]; };
+  const tripValue = t => t.miles * (t.rate || mileRate(t.date));
+  const miFmt = n => (Math.round(n * 10) / 10).toLocaleString();
+  const TRIP_WHY = ['Buying inventory', 'Meeting a buyer', 'Supplies', 'Storage unit', 'Bank', 'Other'];
+  const tripForm = $('#tripForm');
+  function renderTripWhy() { const cur = tripForm.elements.purpose.value.trim(); const list = [...new Set([...TRIP_WHY, ...state.trips.map(t => t.purpose)].filter(Boolean))]; $('#tripWhy').innerHTML = list.map(c => `<button type="button" class="fchip ${c === cur ? 'on' : ''}" data-why="${esc(c)}">${esc(c)}</button>`).join(''); }
+  function updateTripPreview() {
+    const f = tripForm.elements; const m = num(f.miles.value) * (f.round.checked ? 2 : 1); const r = mileRate(f.date.value);
+    $('#tripPreview').innerHTML = m > 0 ? `${miFmt(m)} miles × ${+(r * 100).toFixed(1)}¢ <b>${fmt(m * r)}</b> ${num(state.settings.mileRate) > 0 ? 'at your rate' : 'at the IRS rate for that date'}` : '';
+  }
+  function openTrip(t) {
+    tripForm.reset(); const f = tripForm.elements;
+    f.id.value = t ? t.id : ''; f.miles.value = t ? t.miles : ''; f.date.value = t ? t.date : today(); f.date.max = today(); f.where.value = t ? t.where : ''; f.purpose.value = t ? t.purpose : '';
+    $('#tripRoundRow').hidden = !!t; $('#tripModalTitle').textContent = t ? 'Edit trip' : 'Add trip'; $('#tripDeleteBtn').style.display = t ? '' : 'none';
+    $('#tripWhereList').innerHTML = [...new Set(state.trips.map(x => x.where).filter(Boolean))].map(v => `<option value="${esc(v)}">`).join('');
+    renderTripWhy(); updateTripPreview();
+    if (modalStack[modalStack.length - 1] === 'expModal') swapModal('expModal', 'tripModal'); else openModal('tripModal');
+    if (!t) setTimeout(() => f.miles.focus(), 60);
+  }
+  $('#tripWhy').addEventListener('click', ev => { const b = ev.target.closest('[data-why]'); if (!b) return; tripForm.elements.purpose.value = b.dataset.why; renderTripWhy(); });
+  tripForm.addEventListener('input', ev => {
+    const f = tripForm.elements;
+    if (ev.target === f.purpose) renderTripWhy();
+    // a place you've driven to before fills in its miles
+    if (ev.target === f.where && !f.miles.value) { const past = state.trips.slice().reverse().find(x => x.where && x.where.toLowerCase() === f.where.value.trim().toLowerCase()); if (past) { f.miles.value = past.miles; f.where.value = past.where; f.round.checked = false; if (!f.purpose.value) { f.purpose.value = past.purpose; renderTripWhy(); } } }
+    updateTripPreview();
+  });
+  tripForm.addEventListener('submit', ev => {
+    ev.preventDefault(); const f = tripForm.elements; const date = f.date.value || today();
+    const t = normalizeTrip({ id: f.id.value || undefined, date, miles: num(f.miles.value) * (f.round.checked ? 2 : 1), rate: mileRate(date), where: f.where.value.trim(), purpose: f.purpose.value.trim() });
+    const ex = state.trips.find(x => x.id === t.id); if (ex) Object.assign(ex, t); else state.trips.push(t);
+    const ym = date.slice(0, 7); homeMonth = ym === curYm() ? '' : ym;
+    save(); render(); closeModals(); toast(ex ? 'Trip updated' : `Trip added: ${miFmt(t.miles)} miles, ${fmt(tripValue(t))}`);
+  });
+  $('#tripDeleteBtn').onclick = () => { const t = state.trips.find(x => x.id === tripForm.elements.id.value); if (t && confirm(`Delete this ${miFmt(t.miles)} mile trip?`)) { state.trips = state.trips.filter(x => x !== t); save(); render(); closeModals(); toast('Trip deleted'); } };
+  $('#addTripBtn').onclick = () => openTrip(null); $('#expToTrip').onclick = () => openTrip(null);
+  $('#tripList').addEventListener('click', ev => { const r = ev.target.closest('[data-trip]'); const t = r && state.trips.find(x => x.id === r.dataset.trip); if (t) openTrip(t); });
+  $('#exportTripBtn').onclick = () => {
+    const rows = state.trips.slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    download(`resale-mileage-${today()}.csv`, '﻿' + ['date,miles,where,purpose,rate_per_mile,amount'].concat(rows.map(t => [t.date, t.miles, t.where, t.purpose, (t.rate || mileRate(t.date)).toFixed(3), tripValue(t).toFixed(2)].map(csv).join(','))).join('\r\n'), 'text/csv');
   };
 
   // ---------- sales with no date: a list an assistant can work from, and a way to paste its answer back ----------
